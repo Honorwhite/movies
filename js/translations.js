@@ -67,7 +67,9 @@ const TRANSLATIONS = {
         spotlightWatchedBtn: 'İzledim',
         spotlightOtherPicks: 'Listenden Diğer Öneriler',
         spotlightTypeMovie: 'Film',
-        spotlightTypeTv: 'Dizi'
+        spotlightTypeTv: 'Dizi',
+        fullscreen: 'Tam Ekran',
+        exitFullscreen: 'Tam Ekrandan Çık'
     },
     en: {
         explore: 'Explore',
@@ -137,6 +139,8 @@ const TRANSLATIONS = {
         spotlightWatchedBtn: 'Watched',
         spotlightOtherPicks: 'Other Picks from List',
         spotlightTypeMovie: 'Movie',
-        spotlightTypeTv: 'TV Series'
+        spotlightTypeTv: 'TV Series',
+        fullscreen: 'Fullscreen',
+        exitFullscreen: 'Exit Fullscreen'
     }
 };

@@ -29,6 +29,7 @@ class ViewsMethods {
 
         // Cleanup player if leaving watch view
         if (this.state.currentView === 'watch' && viewId !== 'watch') {
+            this.exitPlayerFullscreen?.();
             const iframe = document.getElementById('moviePlayer');
             if (iframe) iframe.src = '';
         }
@@ -152,6 +153,11 @@ class ViewsMethods {
 
         window.addEventListener('keydown', (e) => {
             if (e.key === 'Escape') {
+                const wrapper = document.getElementById('videoWrapper');
+                if (wrapper?.classList.contains('pseudo-fullscreen')) {
+                    this.exitPlayerFullscreen();
+                    return;
+                }
                 const modal = document.getElementById('universeDetailModal');
                 if (modal && modal.style.display !== 'none') {
                     this.closeUniverseModal();

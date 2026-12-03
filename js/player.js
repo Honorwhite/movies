@@ -543,4 +543,57 @@ class PlayerMethods {
             iframe.src = embedUrl;
         }
     }
+
+    togglePlayerFullscreen() {
+        const wrapper = document.getElementById('videoWrapper');
+        if (!wrapper) return;
+
+        const fsElement = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsElement) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            }
+            return;
+        }
+
+        if (wrapper.classList.contains('pseudo-fullscreen')) {
+            this.exitPlayerFullscreen();
+            return;
+        }
+
+        const enterPseudo = () => {
+            wrapper.classList.add('pseudo-fullscreen');
+            document.body.style.overflow = 'hidden';
+        };
+
+        if (wrapper.requestFullscreen) {
+            wrapper.requestFullscreen().catch(enterPseudo);
+        } else if (wrapper.webkitRequestFullscreen) {
+            try {
+                wrapper.webkitRequestFullscreen();
+            } catch (e) {
+                enterPseudo();
+            }
+        } else {
+            enterPseudo();
+        }
+    }
+
+    exitPlayerFullscreen() {
+        const wrapper = document.getElementById('videoWrapper');
+        if (wrapper?.classList.contains('pseudo-fullscreen')) {
+            wrapper.classList.remove('pseudo-fullscreen');
+            document.body.style.overflow = '';
+        }
+        const fsElement = document.fullscreenElement || document.webkitFullscreenElement;
+        if (fsElement) {
+            if (document.exitFullscreen) {
+                document.exitFullscreen().catch(() => {});
+            } else if (document.webkitExitFullscreen) {
+                document.webkitExitFullscreen();
+            }
+        }
+    }
 }

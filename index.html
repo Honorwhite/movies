@@ -507,6 +507,9 @@
                     </div>
                 </div>
                 <div class="watch-actions">
+                    <button id="watchFullscreenBtn" class="action-btn-main" onclick="app.togglePlayerFullscreen()">
+                        <i class="fas fa-expand"></i> <span data-i18n="fullscreen">Tam Ekran</span>
+                    </button>
                     <button id="watchToggleWatched" class="action-btn-main" onclick="app.handleWatchAction('watched')">
                         <i class="fas fa-check-circle"></i> <span data-i18n="watched">İzledim</span>
                     </button>
@@ -518,10 +521,14 @@
             </div>
 
             <div class="watch-container">
-                <div class="video-wrapper">
-                    <iframe id="moviePlayer" src="" allowfullscreen
-                        allow="autoplay; encrypted-media; gyroscope; picture-in-picture; accelerometer; clipboard-write; display-capture"
+                <div class="video-wrapper" id="videoWrapper">
+                    <iframe id="moviePlayer" src="" allowfullscreen webkitallowfullscreen mozallowfullscreen
+                        allow="fullscreen; autoplay; encrypted-media; gyroscope; picture-in-picture; accelerometer; clipboard-write; display-capture"
                         referrerpolicy="no-referrer"></iframe>
+                    <button id="exitPseudoFullscreenBtn" class="pseudo-fs-exit-btn" onclick="app.togglePlayerFullscreen()"
+                        aria-label="Tam ekrandan çık" title="Tam ekrandan çık">
+                        <i class="fas fa-compress"></i>
+                    </button>
                 </div>
 
                 <div class="watch-details" id="watchDetails"></div>
