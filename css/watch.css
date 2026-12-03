@@ -163,6 +163,36 @@
     display: none;
 }
 
+/* Prevent Windows DirectComposition / GPU hardware-overlay promotion from dropping iframe subtitles when cursor hides */
+.video-wrapper:fullscreen::before,
+.video-wrapper:-webkit-full-screen::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.004);
+    pointer-events: none;
+    z-index: 2147483647;
+    transform: translateZ(0);
+    will-change: transform;
+}
+
+/* Prevent Windows DirectComposition / GPU hardware-overlay promotion from dropping iframe subtitles when cursor hides */
+.video-wrapper:fullscreen::before,
+.video-wrapper:-webkit-full-screen::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.004);
+    pointer-events: none;
+    z-index: 2147483647;
+    transform: translateZ(0);
+    will-change: transform;
+}
+
 .video-wrapper.pseudo-fullscreen {
     position: fixed;
     inset: 0;
