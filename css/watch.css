@@ -515,6 +515,102 @@
     box-shadow: 0 4px 12px var(--primary-glow);
 }
 
+/* UTF-8 Turkish Subtitle Selector & Downloader */
+.tr-sub-group {
+    padding-top: 1.1rem;
+    border-top: 1px solid var(--glass-border);
+    gap: 0.55rem;
+}
+
+.tr-sub-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.tr-sub-badge {
+    font-size: 0.68rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid var(--glass-border);
+    border-radius: 999px;
+    padding: 0.15rem 0.55rem;
+}
+
+.tr-sub-badge:empty {
+    display: none;
+}
+
+.tr-sub-badge.active {
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.15);
+    border-color: rgba(16, 185, 129, 0.4);
+}
+
+.tr-sub-row {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.tr-sub-select {
+    flex: 1;
+    min-width: 0;
+    background: rgba(0, 0, 0, 0.42);
+    border: 1px solid var(--glass-border);
+    color: var(--text-main);
+    padding: 0.62rem 0.8rem;
+    border-radius: var(--radius-sm);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.tr-sub-select:focus {
+    border-color: var(--primary);
+}
+
+.tr-sub-select:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.tr-sub-dl-btn {
+    width: 38px;
+    height: 38px;
+    flex-shrink: 0;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--glass-border);
+    background: rgba(139, 92, 246, 0.16);
+    color: #c4b5fd;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 0.88rem;
+    transition: var(--transition);
+}
+
+.tr-sub-dl-btn:hover:not(:disabled) {
+    background: var(--primary);
+    border-color: rgba(255, 255, 255, 0.2);
+    color: #fff;
+}
+
+.tr-sub-dl-btn:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.tr-sub-hint {
+    font-size: 0.72rem;
+    line-height: 1.4;
+    color: var(--text-dim);
+}
+
 .tv-selector-area {
     background: rgba(10, 10, 15, 0.45);
     backdrop-filter: blur(20px);

@@ -540,14 +540,35 @@
                                 <label><i class="fas fa-server"></i> Kaynak</label>
                                 <div class="source-chips" id="sourceChips">
                                     <button class="source-chip active"
-                                        onclick="app.updateSource('vidcore', this)">VidCore</button>
-                                    <button class="source-chip"
                                         onclick="app.updateSource('vidsrc', this)">VidSrc</button>
                                     <button class="source-chip"
-                                        onclick="app.updateSource('vidfast', this)">VidFast</button>
+                                        onclick="app.updateSource('superembed', this)">SuperEmbed</button>
                                     <button class="source-chip"
-                                        onclick="app.updateSource('videasy', this)">VidEasy</button>
+                                        onclick="app.updateSource('vidprime', this)">VidPrime</button>
+                                    <button class="source-chip"
+                                        onclick="app.updateSource('vidzee', this)">VidZee</button>
+                                    <button class="source-chip"
+                                        onclick="app.updateSource('mapple', this)">Mapple</button>
                                 </div>
+                            </div>
+
+                            <div class="control-group tr-sub-group" id="trSubControl">
+                                <div class="tr-sub-head">
+                                    <label><i class="fas fa-closed-captioning"></i> Türkçe Altyazı (UTF-8)</label>
+                                    <span id="trSubStatus" class="tr-sub-badge"></span>
+                                </div>
+                                <div class="tr-sub-row">
+                                    <select id="trSubSelect" class="tr-sub-select"
+                                        onchange="app.selectTurkishSubtitle(this.value)">
+                                        <option value="">Aranıyor...</option>
+                                    </select>
+                                    <button type="button" id="trSubDownloadBtn" class="tr-sub-dl-btn"
+                                        onclick="app.downloadTurkishSubtitle()"
+                                        title="Temiz UTF-8 .srt altyazı indir">
+                                        <i class="fas fa-download"></i>
+                                    </button>
+                                </div>
+                                <small id="trSubHint" class="tr-sub-hint"></small>
                             </div>
                         </div>
 

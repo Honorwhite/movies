@@ -211,15 +211,26 @@ class StatsMethods {
 
     // --- Insights (İstatistikler tab) ---
 
-    // Every watched movie and episode with its watch date and length.
+    // Every watched movie and episode with its watch date, length, and display metadata.
     collectWatchEvents() {
         const events = [];
         let undated = 0;
 
         (this.state.watched || []).forEach(item => {
             if (this.isTvItem(item)) return;
-            if (item.watched_at) events.push({ ts: item.watched_at, minutes: item.runtime || 0 });
-            else undated++;
+            if (item.watched_at) {
+                events.push({
+                    ts: item.watched_at,
+                    minutes: item.runtime || 0,
+                    type: 'movie',
+                    id: item.id,
+                    title: item.original_title || item.title || '',
+                    poster: item.poster_path || '',
+                    rating: typeof item.vote_average === 'number' ? item.vote_average : 0
+                });
+            } else {
+                undated++;
+            }
         });
 
         const allItems = [...(this.state.watched || []), ...(this.state.watchlist || [])];
@@ -229,8 +240,20 @@ class StatsMethods {
             if (!show) return;
             record.episodes.forEach(ep => {
                 const ts = (record.times && record.times[ep]) || record.datedAt || null;
-                if (ts) events.push({ ts, minutes: this.episodeMinutes(show, ep) });
-                else undated++;
+                if (ts) {
+                    events.push({
+                        ts,
+                        minutes: this.episodeMinutes(show, ep),
+                        type: 'tv',
+                        id: show.id,
+                        title: show.original_name || show.name || '',
+                        poster: show.poster_path || '',
+                        rating: typeof show.vote_average === 'number' ? show.vote_average : 0,
+                        episodeKey: ep
+                    });
+                } else {
+                    undated++;
+                }
             });
         });
 
@@ -239,7 +262,151 @@ class StatsMethods {
 
     setInsightsMode(mode) {
         this.state.insightsMode = mode;
+        this.state.insightsDrill = null;
         this.renderInsights();
+    }
+
+    openInsightsYear(year) {
+        this.state.insightsMode = 'year';
+        this.state.insightsDrill = { level: 'year', year: Number(year) };
+        this.renderInsights();
+    }
+
+    openInsightsMonth(year, month) {
+        this.state.insightsDrill = {
+            level: 'month',
+            year: Number(year),
+            month: Number(month),
+            selectedDay: null
+        };
+        this.renderInsights();
+    }
+
+    selectInsightsDay(day) {
+        const drill = this.state.insightsDrill;
+        if (!drill || drill.level !== 'month') return;
+        const d = Number(day);
+        drill.selectedDay = drill.selectedDay === d ? null : d;
+        this.renderInsights();
+        if (drill.selectedDay) {
+            const panel = document.getElementById('insDayPanel');
+            if (panel) panel.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+    }
+
+    stepInsightsPeriod(delta) {
+        const drill = this.state.insightsDrill;
+        if (!drill) return;
+        if (drill.level === 'year') {
+            drill.year += delta;
+        } else if (drill.level === 'month') {
+            const next = new Date(drill.year, drill.month + delta, 1);
+            drill.year = next.getFullYear();
+            drill.month = next.getMonth();
+            drill.selectedDay = null;
+        }
+        this.renderInsights();
+    }
+
+    closeInsightsDrill() {
+        this.state.insightsDrill = null;
+        this.renderInsights();
+    }
+
+    formatEpisodeRange(keys) {
+        const parsed = keys
+            .map(k => {
+                const [s, e] = String(k).split('_').map(Number);
+                return { s, e };
+            })
+            .filter(x => !Number.isNaN(x.s) && !Number.isNaN(x.e))
+            .sort((a, b) => a.s - b.s || a.e - b.e);
+        if (!parsed.length) return '';
+        const pad = n => String(n).padStart(2, '0');
+        if (parsed.length === 1) return `S${pad(parsed[0].s)}E${pad(parsed[0].e)}`;
+        const first = parsed[0];
+        const last = parsed[parsed.length - 1];
+        if (first.s === last.s && last.e - first.e + 1 === parsed.length) {
+            return `S${pad(first.s)}E${pad(first.e)}–E${pad(last.e)}`;
+        }
+        return `S${pad(first.s)}E${pad(first.e)} +${parsed.length - 1}`;
+    }
+
+    // Group episodes of the same TV show watched on the same day into one clean card
+    groupWatchEvents(dayEvents) {
+        const map = new Map();
+        const sorted = [...dayEvents].sort((a, b) => b.ts - a.ts);
+        sorted.forEach(ev => {
+            const key = `${ev.type}_${ev.id}`;
+            if (!map.has(key)) {
+                map.set(key, {
+                    id: ev.id,
+                    type: ev.type,
+                    title: ev.title,
+                    poster: ev.poster,
+                    rating: ev.rating,
+                    minutes: 0,
+                    episodes: [],
+                    ts: ev.ts
+                });
+            }
+            const entry = map.get(key);
+            entry.minutes += ev.minutes || 0;
+            if (ev.episodeKey) entry.episodes.push(ev.episodeKey);
+            if (ev.ts > entry.ts) entry.ts = ev.ts;
+        });
+        return [...map.values()];
+    }
+
+    countMoviesAndEpisodes(events) {
+        let movies = 0;
+        let episodes = 0;
+        let minutes = 0;
+        events.forEach(e => {
+            if (e.type === 'tv') episodes++;
+            else movies++;
+            minutes += e.minutes || 0;
+        });
+        return { movies, episodes, minutes };
+    }
+
+    formatCountSummary(movies, episodes, tr) {
+        const parts = [];
+        if (movies > 0) parts.push(`${movies} ${tr ? 'Film' : (movies === 1 ? 'Movie' : 'Movies')}`);
+        if (episodes > 0) parts.push(`${episodes} ${tr ? 'Bölüm' : (episodes === 1 ? 'Ep' : 'Eps')}`);
+        if (!parts.length) return tr ? 'Kayıt yok' : 'No entries';
+        return parts.join(' · ');
+    }
+
+    renderWatchCardHtml(entry, tr) {
+        const posterHtml = entry.poster
+            ? `<img src="${CONFIG.BASE_IMG + entry.poster}" alt="${this.escapeHtml(entry.title)}" loading="lazy">`
+            : `<div class="ins-card-poster-fallback"><i class="fas ${entry.type === 'tv' ? 'fa-tv' : 'fa-film'}"></i></div>`;
+        const typeBadge = entry.type === 'tv'
+            ? `<span class="ins-type-badge tv"><i class="fas fa-tv"></i> ${this.formatEpisodeRange(entry.episodes)}${entry.episodes.length > 1 ? ` (${entry.episodes.length} ${tr ? 'bölüm' : 'eps'})` : ''}</span>`
+            : `<span class="ins-type-badge movie"><i class="fas fa-film"></i> ${tr ? 'Film' : 'Movie'}</span>`;
+        const ratingHtml = entry.rating > 0
+            ? `<span class="ins-watch-rating"><i class="fas fa-star"></i> ${entry.rating.toFixed(1)}</span>`
+            : '';
+        const durHtml = entry.minutes > 0
+            ? `<span class="ins-watch-dur"><i class="fas fa-clock"></i> ${this.formatMinutes(entry.minutes)}</span>`
+            : '';
+
+        return `
+            <div class="ins-watch-card" onclick="app.playMovie(${entry.id}, '${entry.type}')" title="${this.escapeHtml(entry.title)}">
+                <div class="ins-watch-poster">${posterHtml}</div>
+                <div class="ins-watch-info">
+                    <div class="ins-watch-title">${this.escapeHtml(entry.title)}</div>
+                    <div class="ins-watch-badges">
+                        ${typeBadge}
+                    </div>
+                    <div class="ins-watch-meta">
+                        ${durHtml}
+                        ${ratingHtml}
+                    </div>
+                </div>
+                <span class="ins-watch-play" aria-hidden="true"><i class="fas fa-play"></i></span>
+            </div>`;
     }
 
     async loadTurkishGenreNames() {
@@ -267,15 +434,7 @@ class StatsMethods {
         return this.state.genres[id] || fallback || '';
     }
 
-    renderInsights() {
-        const container = document.getElementById('statsInsights');
-        if (!container) return;
-        const tr = this.state.settings.language === 'tr';
-        const mode = this.state.insightsMode || 'month';
-        if (tr && !this.state.genresTr) this.loadTurkishGenreNames();
-
-        // ---- Chart buckets ----
-        const { events, undated } = this.collectWatchEvents();
+    renderInsightsOverview(events, undated, mode, tr) {
         const now = new Date();
         const buckets = [];
         if (mode === 'month') {
@@ -283,36 +442,66 @@ class StatsMethods {
                 const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
                 buckets.push({
                     key: `${d.getFullYear()}-${d.getMonth()}`,
+                    year: d.getFullYear(),
+                    month: d.getMonth(),
                     label: d.toLocaleDateString(tr ? 'tr-TR' : 'en-US', { month: 'short' }),
                     title: d.toLocaleDateString(tr ? 'tr-TR' : 'en-US', { month: 'long', year: 'numeric' }),
-                    minutes: 0
+                    minutes: 0,
+                    count: 0,
+                    events: []
                 });
             }
         } else {
             const years = events.map(e => new Date(e.ts).getFullYear());
             const first = years.length ? Math.min(...years) : now.getFullYear();
             for (let y = Math.max(first, now.getFullYear() - 9); y <= now.getFullYear(); y++) {
-                buckets.push({ key: String(y), label: String(y), title: String(y), minutes: 0 });
+                buckets.push({
+                    key: String(y),
+                    year: y,
+                    label: String(y),
+                    title: String(y),
+                    minutes: 0,
+                    count: 0,
+                    events: []
+                });
             }
         }
+
         const byKey = Object.fromEntries(buckets.map(b => [b.key, b]));
         events.forEach(e => {
             const d = new Date(e.ts);
             const key = mode === 'month' ? `${d.getFullYear()}-${d.getMonth()}` : String(d.getFullYear());
-            if (byKey[key]) byKey[key].minutes += e.minutes;
+            if (byKey[key]) {
+                byKey[key].minutes += e.minutes;
+                byKey[key].count++;
+                byKey[key].events.push(e);
+            }
         });
-        const maxMinutes = Math.max(1, ...buckets.map(b => b.minutes));
-        const periodTotal = buckets.reduce((a, b) => a + b.minutes, 0);
+
+        const maxMetric = Math.max(1, ...buckets.map(b => b.minutes || (b.count ? 1 : 0)));
+        const periodEvents = buckets.flatMap(b => b.events);
+        const { movies, episodes, minutes: periodTotal } = this.countMoviesAndEpisodes(periodEvents);
+        const peakBucket = buckets.reduce((best, b) => (b.minutes > (best?.minutes || 0) || (!best && b.count > 0) ? b : best), null);
 
         const barsHtml = buckets.map(b => {
-            const pct = Math.round((b.minutes / maxMinutes) * 100);
-            const value = b.minutes ? this.formatMinutes(b.minutes) : '';
+            const hasActivity = b.count > 0;
+            const pct = hasActivity ? Math.max(Math.round(((b.minutes || 1) / maxMetric) * 100), 6) : 0;
+            const value = b.minutes ? this.formatMinutes(b.minutes) : (hasActivity ? `${b.count}` : '');
+            const onClick = mode === 'month'
+                ? `app.openInsightsMonth(${b.year}, ${b.month})`
+                : `app.openInsightsYear(${b.year})`;
+            const subHint = hasActivity
+                ? `${b.title}: ${b.minutes ? value : ''} (${b.count} ${tr ? 'kayıt' : 'items'}) — ${tr ? 'Detay için tıkla' : 'Click for details'}`
+                : `${b.title}: ${tr ? 'kayıt yok' : 'nothing'} — ${tr ? 'Açmak için tıkla' : 'Click to open'}`;
             return `
-                <div class="ins-bar-col" title="${b.title}: ${b.minutes ? value : (tr ? 'kayıt yok' : 'nothing')}">
+                <button type="button" class="ins-bar-col is-clickable ${hasActivity ? 'has-data' : ''}" onclick="${onClick}" title="${this.escapeHtml(subHint)}">
                     <span class="ins-bar-value">${value}</span>
-                    <div class="ins-bar-track"><div class="ins-bar" style="height:${b.minutes ? Math.max(pct, 3) : 0}%"></div></div>
+                    <div class="ins-bar-track">
+                        <div class="ins-bar" style="height:${pct}%"></div>
+                    </div>
                     <span class="ins-bar-label">${b.label}</span>
-                </div>`;
+                    ${hasActivity ? `<span class="ins-bar-count">${b.count}</span>` : `<span class="ins-bar-count empty">·</span>`}
+                </button>`;
         }).join('');
 
         const undatedNote = undated > 0
@@ -320,6 +509,449 @@ class StatsMethods {
                 ? `${undated} film/bölüm grafikte yok: izleme tarihi bu özellik eklenmeden önce kaydedilmiyordu.`
                 : `${undated} movies/episodes are not in the chart: watch dates were not recorded before this feature.`}</p>`
             : '';
+
+        const drillHint = mode === 'year'
+            ? (tr ? 'Bir yıla tıklayarak ayları, aya tıklayarak gün gün izlediklerini gör' : 'Click a year to explore months, then a month for daily movies')
+            : (tr ? 'Bir aya tıklayarak o ayın gün gün film takvimini incele' : 'Click any month to view its day-by-day watch calendar');
+
+        return `
+            <div class="ins-card ins-chart-card">
+                <div class="ins-card-head">
+                    <div>
+                        <h3>${tr ? 'İzleme Geçmişi' : 'Watch History'}</h3>
+                        <span class="ins-sub">${mode === 'month'
+                            ? (tr ? 'Son 12 ay' : 'Last 12 months')
+                            : (tr ? 'Yıllara göre' : 'By year')} · ${this.formatMinutes(periodTotal)} · ${this.formatCountSummary(movies, episodes, tr)}</span>
+                    </div>
+                    <div class="ins-toggle">
+                        <button class="${mode === 'month' ? 'active' : ''}" onclick="app.setInsightsMode('month')">${tr ? 'Aylık' : 'Monthly'}</button>
+                        <button class="${mode === 'year' ? 'active' : ''}" onclick="app.setInsightsMode('year')">${tr ? 'Yıllık' : 'Yearly'}</button>
+                    </div>
+                </div>
+                <div class="ins-kpi-strip ins-kpi-compact">
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon purple"><i class="fas fa-clock"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${this.formatMinutes(periodTotal)}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'Dönem Süresi' : 'Period Time'}</span>
+                        </div>
+                    </div>
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon cyan"><i class="fas fa-clapperboard"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${movies} / ${episodes}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'Film / Bölüm' : 'Movies / Eps'}</span>
+                        </div>
+                    </div>
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon pink"><i class="fas fa-fire"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${peakBucket && peakBucket.count > 0 ? peakBucket.label : '—'}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'En Yoğun Dönem' : 'Peak Period'}</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="ins-bars">${barsHtml}</div>
+                <div class="ins-drill-hint"><i class="fas fa-hand-pointer"></i> ${drillHint}</div>
+                ${undatedNote}
+            </div>`;
+    }
+
+    renderInsightsYear(events, year, tr) {
+        const yearEvents = events.filter(e => new Date(e.ts).getFullYear() === year);
+        const months = Array.from({ length: 12 }, (_, m) => {
+            const d = new Date(year, m, 1);
+            return {
+                month: m,
+                label: d.toLocaleDateString(tr ? 'tr-TR' : 'en-US', { month: 'short' }),
+                title: d.toLocaleDateString(tr ? 'tr-TR' : 'en-US', { month: 'long', year: 'numeric' }),
+                minutes: 0,
+                count: 0,
+                events: []
+            };
+        });
+
+        const activeDaySet = new Set();
+        yearEvents.forEach(e => {
+            const d = new Date(e.ts);
+            const m = d.getMonth();
+            months[m].minutes += e.minutes;
+            months[m].count++;
+            months[m].events.push(e);
+            activeDaySet.add(`${m}-${d.getDate()}`);
+        });
+
+        const { movies, episodes, minutes: totalMinutes } = this.countMoviesAndEpisodes(yearEvents);
+        const maxMetric = Math.max(1, ...months.map(m => m.minutes || (m.count ? 1 : 0)));
+        const peakMonth = months.reduce((best, m) => (m.minutes > (best?.minutes || 0) || (!best && m.count > 0) ? m : best), null);
+        const nowYear = new Date().getFullYear();
+
+        const barsHtml = months.map(m => {
+            const hasActivity = m.count > 0;
+            const pct = hasActivity ? Math.max(Math.round(((m.minutes || 1) / maxMetric) * 100), 6) : 0;
+            const value = m.minutes ? this.formatMinutes(m.minutes) : (hasActivity ? `${m.count}` : '');
+            const uniqueItems = this.groupWatchEvents(m.events);
+            const postersPreview = uniqueItems.slice(0, 2).map(it =>
+                it.poster ? `<img src="${CONFIG.BASE_IMG + it.poster}" alt="" loading="lazy">` : ''
+            ).join('');
+            return `
+                <button type="button" class="ins-bar-col is-clickable ${hasActivity ? 'has-data' : ''}" onclick="app.openInsightsMonth(${year}, ${m.month})" title="${this.escapeHtml(m.title)}: ${hasActivity ? `${value} (${m.count})` : (tr ? 'kayıt yok' : 'nothing')}">
+                    <span class="ins-bar-value">${value}</span>
+                    <div class="ins-bar-track">
+                        <div class="ins-bar" style="height:${pct}%"></div>
+                    </div>
+                    <span class="ins-bar-label">${m.label}</span>
+                    <span class="ins-bar-count ${hasActivity ? '' : 'empty'}">${hasActivity ? m.count : '·'}</span>
+                    ${postersPreview ? `<div class="ins-bar-mini-posters">${postersPreview}</div>` : '<div class="ins-bar-mini-posters empty"></div>'}
+                </button>`;
+        }).join('');
+
+        // Top unique titles watched during this year for visual infographic ribbon
+        const allYearUnique = this.groupWatchEvents(yearEvents);
+        const yearUnique = allYearUnique.slice(0, 14);
+        const ribbonHtml = yearUnique.length
+            ? `
+                <div class="ins-year-ribbon-wrap">
+                    <div class="ins-ribbon-head">
+                        <span><i class="fas fa-film"></i> ${tr ? `${year} Yılında İzlenenler` : `Watched in ${year}`}</span>
+                        <span class="ins-sub">${allYearUnique.length} ${tr ? 'yapım' : 'titles'}</span>
+                    </div>
+                    <div class="ins-poster-ribbon">
+                        ${yearUnique.map(it => {
+                            const poster = it.poster
+                                ? `<img src="${CONFIG.BASE_IMG + it.poster}" alt="${this.escapeHtml(it.title)}" loading="lazy">`
+                                : `<div class="ins-card-poster-fallback"><i class="fas ${it.type === 'tv' ? 'fa-tv' : 'fa-film'}"></i></div>`;
+                            return `
+                                <button type="button" class="ins-ribbon-item" onclick="app.playMovie(${it.id}, '${it.type}')" title="${this.escapeHtml(it.title)}">
+                                    ${poster}
+                                    ${it.type === 'tv' && it.episodes.length ? `<span class="ins-ribbon-ep">${it.episodes.length}${tr ? 'B' : 'E'}</span>` : ''}
+                                </button>`;
+                        }).join('')}
+                    </div>
+                </div>`
+            : `<p class="ins-note ins-empty-note"><i class="fas fa-calendar-xmark"></i> ${tr ? `${year} yılı için tarihli izleme kaydı bulunamadı.` : `No dated watch history found for ${year}.`}</p>`;
+
+        return `
+            <div class="ins-card ins-chart-card is-drilled">
+                <div class="ins-card-head ins-drill-head">
+                    <div class="ins-breadcrumb-area">
+                        <div class="ins-breadcrumbs">
+                            <button type="button" class="ins-crumb" onclick="app.closeInsightsDrill()">
+                                <i class="fas fa-arrow-left"></i> ${tr ? 'Yıllık' : 'Yearly'}
+                            </button>
+                            <span class="ins-crumb-sep">/</span>
+                            <span class="ins-crumb current">${year}</span>
+                        </div>
+                        <span class="ins-sub">${tr ? `${year} yılı aylık izleme dağılımı` : `Monthly watch breakdown for ${year}`}</span>
+                    </div>
+                    <div class="ins-step-nav">
+                        <button type="button" class="ins-step-btn" onclick="app.stepInsightsPeriod(-1)" title="${tr ? 'Önceki yıl' : 'Previous year'}">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <span class="ins-step-label">${year}</span>
+                        <button type="button" class="ins-step-btn" onclick="app.stepInsightsPeriod(1)" ${year >= nowYear ? 'disabled' : ''} title="${tr ? 'Sonraki yıl' : 'Next year'}">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="ins-kpi-strip">
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon purple"><i class="fas fa-clock"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${this.formatMinutes(totalMinutes)}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'Toplam Süre' : 'Total Time'}</span>
+                        </div>
+                    </div>
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon cyan"><i class="fas fa-film"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${movies} ${tr ? 'Film' : 'Mov'} · ${episodes} ${tr ? 'Böl' : 'Ep'}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'İzlenenler' : 'Watched'}</span>
+                        </div>
+                    </div>
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon pink"><i class="fas fa-fire"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${peakMonth && peakMonth.count > 0 ? peakMonth.label : '—'}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'En Yoğun Ay' : 'Peak Month'}</span>
+                        </div>
+                    </div>
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon emerald"><i class="fas fa-calendar-check"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${activeDaySet.size} ${tr ? 'gün' : 'days'}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'Aktif Gün' : 'Active Days'}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ins-bars ins-bars-year">${barsHtml}</div>
+                <div class="ins-drill-hint"><i class="fas fa-hand-pointer"></i> ${tr ? 'Gün gün hangi filmleri izlediğini görmek için bir aya tıkla' : 'Click any month to see the daily calendar and watched titles'}</div>
+                ${ribbonHtml}
+            </div>`;
+    }
+
+    renderInsightsMonth(events, year, month, selectedDay, tr) {
+        const monthDate = new Date(year, month, 1);
+        const monthName = monthDate.toLocaleDateString(tr ? 'tr-TR' : 'en-US', { month: 'long' });
+        const monthTitle = monthDate.toLocaleDateString(tr ? 'tr-TR' : 'en-US', { month: 'long', year: 'numeric' });
+        const daysInMonth = new Date(year, month + 1, 0).getDate();
+        // Monday-first offset: Mon=0 .. Sun=6
+        const startOffset = (monthDate.getDay() + 6) % 7;
+
+        const now = new Date();
+        const isCurrentMonth = now.getFullYear() === year && now.getMonth() === month;
+        const isFutureMonth = year > now.getFullYear() || (year === now.getFullYear() && month >= now.getMonth());
+
+        const monthEvents = events.filter(e => {
+            const d = new Date(e.ts);
+            return d.getFullYear() === year && d.getMonth() === month;
+        });
+
+        const byDay = Array.from({ length: daysInMonth + 1 }, () => []);
+        monthEvents.forEach(e => {
+            const day = new Date(e.ts).getDate();
+            if (byDay[day]) byDay[day].push(e);
+        });
+
+        const daySummaries = [];
+        let maxDayMinutes = 1;
+        for (let d = 1; d <= daysInMonth; d++) {
+            const evs = byDay[d];
+            const grouped = this.groupWatchEvents(evs);
+            const mins = evs.reduce((s, e) => s + (e.minutes || 0), 0);
+            if (mins > maxDayMinutes) maxDayMinutes = mins;
+            daySummaries[d] = { day: d, events: evs, grouped, minutes: mins, count: evs.length };
+        }
+
+        const activeDays = daySummaries.slice(1).filter(d => d.count > 0);
+        const { movies, episodes, minutes: totalMinutes } = this.countMoviesAndEpisodes(monthEvents);
+        const peakDay = activeDays.reduce((best, d) => (d.minutes > (best?.minutes || 0) || (!best && d.count > 0) ? d : best), null);
+
+        const weekdays = tr
+            ? ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']
+            : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+        const cells = [];
+        for (let i = 0; i < startOffset; i++) {
+            cells.push('<div class="ins-cal-cell is-pad" aria-hidden="true"></div>');
+        }
+
+        for (let d = 1; d <= daysInMonth; d++) {
+            const info = daySummaries[d];
+            const hasData = info.count > 0;
+            const isToday = isCurrentMonth && now.getDate() === d;
+            const isSelected = selectedDay === d;
+
+            let heatClass = '';
+            if (hasData) {
+                const ratio = info.minutes / maxDayMinutes;
+                if (ratio >= 0.75) heatClass = 'heat-4';
+                else if (ratio >= 0.45) heatClass = 'heat-3';
+                else if (ratio >= 0.2) heatClass = 'heat-2';
+                else heatClass = 'heat-1';
+            }
+
+            const visibleItems = info.grouped.slice(0, 3);
+            const extraCount = info.grouped.length - visibleItems.length;
+
+            const postersHtml = hasData
+                ? `<div class="ins-cal-posters">
+                    ${visibleItems.map(it => {
+                        const img = it.poster
+                            ? `<img src="${CONFIG.BASE_IMG + it.poster}" alt="${this.escapeHtml(it.title)}" loading="lazy">`
+                            : `<span class="ins-cal-poster-fb"><i class="fas ${it.type === 'tv' ? 'fa-tv' : 'fa-film'}"></i></span>`;
+                        return `<span class="ins-cal-poster" title="${this.escapeHtml(it.title)}">${img}</span>`;
+                    }).join('')}
+                    ${extraCount > 0 ? `<span class="ins-cal-more">+${extraCount}</span>` : ''}
+                  </div>`
+                : '';
+
+            const titlePreview = hasData
+                ? `<div class="ins-cal-titles">${this.escapeHtml(info.grouped[0].title)}${info.grouped.length > 1 ? ` +${info.grouped.length - 1}` : ''}</div>`
+                : '';
+
+            const durBadge = hasData && info.minutes > 0
+                ? `<span class="ins-cal-dur">${this.formatMinutes(info.minutes)}</span>`
+                : '';
+
+            const tooltipText = hasData
+                ? `${d} ${monthName}: ${info.grouped.map(g => g.title).join(', ')}`
+                : `${d} ${monthName}`;
+
+            const tag = hasData ? 'button type="button"' : 'div';
+            const closeTag = hasData ? 'button' : 'div';
+            const clickAttr = hasData ? `onclick="app.selectInsightsDay(${d})"` : '';
+
+            cells.push(`
+                <${tag} class="ins-cal-cell ${heatClass} ${hasData ? 'has-data' : 'is-empty'} ${isToday ? 'is-today' : ''} ${isSelected ? 'is-selected' : ''}" ${clickAttr} title="${this.escapeHtml(tooltipText)}">
+                    <div class="ins-cal-cell-top">
+                        <span class="ins-cal-num">${d}</span>
+                        ${durBadge}
+                    </div>
+                    ${postersHtml}
+                    ${titlePreview}
+                </${closeTag}>`);
+        }
+
+        // Build Day Detail / Month Watch Timeline panel below calendar
+        let detailPanelHtml = '';
+        if (selectedDay && daySummaries[selectedDay]?.count > 0) {
+            const info = daySummaries[selectedDay];
+            const dateLabel = new Date(year, month, selectedDay).toLocaleDateString(tr ? 'tr-TR' : 'en-US', {
+                weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+            });
+            detailPanelHtml = `
+                <div class="ins-day-panel" id="insDayPanel">
+                    <div class="ins-day-panel-head">
+                        <div>
+                            <h4><i class="fas fa-calendar-day"></i> ${this.escapeHtml(dateLabel)}</h4>
+                            <span class="ins-sub">${info.grouped.length} ${tr ? 'yapım' : 'titles'} · ${this.formatMinutes(info.minutes)}</span>
+                        </div>
+                        <button type="button" class="ins-clear-day-btn" onclick="app.selectInsightsDay(${selectedDay})">
+                            <i class="fas fa-layer-group"></i> ${tr ? 'Tüm Ayı Göster' : 'Show Full Month'}
+                        </button>
+                    </div>
+                    <div class="ins-watch-cards-grid">
+                        ${info.grouped.map(entry => this.renderWatchCardHtml(entry, tr)).join('')}
+                    </div>
+                </div>`;
+        } else if (activeDays.length > 0) {
+            const timelineDays = [...activeDays].reverse();
+            detailPanelHtml = `
+                <div class="ins-day-panel" id="insDayPanel">
+                    <div class="ins-day-panel-head">
+                        <div>
+                            <h4><i class="fas fa-stream"></i> ${tr ? `${monthName} İzleme Akışı` : `${monthName} Watch Timeline`}</h4>
+                            <span class="ins-sub">${activeDays.length} ${tr ? 'aktif gün' : 'active days'} · ${this.formatCountSummary(movies, episodes, tr)}</span>
+                        </div>
+                    </div>
+                    <div class="ins-timeline">
+                        ${timelineDays.map(info => {
+                            const dayLabel = new Date(year, month, info.day).toLocaleDateString(tr ? 'tr-TR' : 'en-US', {
+                                weekday: 'short', day: 'numeric', month: 'short'
+                            });
+                            return `
+                                <div class="ins-timeline-group">
+                                    <button type="button" class="ins-timeline-date" onclick="app.selectInsightsDay(${info.day})">
+                                        <span class="ins-timeline-dot"></span>
+                                        <span class="ins-timeline-day">${this.escapeHtml(dayLabel)}</span>
+                                        ${info.minutes > 0 ? `<span class="ins-timeline-dur">${this.formatMinutes(info.minutes)}</span>` : ''}
+                                    </button>
+                                    <div class="ins-watch-cards-grid">
+                                        ${info.grouped.map(entry => this.renderWatchCardHtml(entry, tr)).join('')}
+                                    </div>
+                                </div>`;
+                        }).join('')}
+                    </div>
+                </div>`;
+        } else {
+            detailPanelHtml = `
+                <div class="ins-day-panel is-empty" id="insDayPanel">
+                    <p class="ins-note ins-empty-note"><i class="fas fa-calendar-xmark"></i> ${tr ? `${monthTitle} için tarihli izleme kaydı bulunmuyor.` : `No dated watch history recorded for ${monthTitle}.`}</p>
+                </div>`;
+        }
+
+        return `
+            <div class="ins-card ins-chart-card is-drilled is-calendar">
+                <div class="ins-card-head ins-drill-head">
+                    <div class="ins-breadcrumb-area">
+                        <div class="ins-breadcrumbs">
+                            <button type="button" class="ins-crumb" onclick="app.setInsightsMode('year')">
+                                <i class="fas fa-arrow-left"></i> ${tr ? 'Yıllık' : 'Yearly'}
+                            </button>
+                            <span class="ins-crumb-sep">/</span>
+                            <button type="button" class="ins-crumb" onclick="app.openInsightsYear(${year})">${year}</button>
+                            <span class="ins-crumb-sep">/</span>
+                            <span class="ins-crumb current">${this.escapeHtml(monthName)}</span>
+                        </div>
+                        <span class="ins-sub">${this.escapeHtml(monthTitle)} · ${tr ? 'Günlük İzleme İnfografiği' : 'Daily Watch Infographic'}</span>
+                    </div>
+                    <div class="ins-step-nav">
+                        <button type="button" class="ins-step-btn" onclick="app.stepInsightsPeriod(-1)" title="${tr ? 'Önceki ay' : 'Previous month'}">
+                            <i class="fas fa-chevron-left"></i>
+                        </button>
+                        <span class="ins-step-label">${this.escapeHtml(monthTitle)}</span>
+                        <button type="button" class="ins-step-btn" onclick="app.stepInsightsPeriod(1)" ${isFutureMonth ? 'disabled' : ''} title="${tr ? 'Sonraki ay' : 'Next month'}">
+                            <i class="fas fa-chevron-right"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="ins-kpi-strip">
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon purple"><i class="fas fa-clock"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${this.formatMinutes(totalMinutes)}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'Aylık Süre' : 'Monthly Time'}</span>
+                        </div>
+                    </div>
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon cyan"><i class="fas fa-clapperboard"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${movies} ${tr ? 'Film' : 'Mov'} · ${episodes} ${tr ? 'Böl' : 'Ep'}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'İzlenenler' : 'Watched'}</span>
+                        </div>
+                    </div>
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon emerald"><i class="fas fa-calendar-check"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${activeDays.length} / ${daysInMonth}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'Aktif Gün' : 'Active Days'}</span>
+                        </div>
+                    </div>
+                    <div class="ins-kpi">
+                        <span class="ins-kpi-icon pink"><i class="fas fa-fire"></i></span>
+                        <div>
+                            <span class="ins-kpi-val">${peakDay ? `${peakDay.day} ${monthName.slice(0, 3)}` : '—'}</span>
+                            <span class="ins-kpi-lbl">${tr ? 'En Yoğun Gün' : 'Peak Day'}</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="ins-cal-legend">
+                    <span class="ins-cal-hint"><i class="fas fa-hand-pointer"></i> ${tr ? 'Detay için herhangi bir güne tıkla' : 'Click any active day to inspect'}</span>
+                    <div class="ins-heat-scale" aria-hidden="true">
+                        <span>${tr ? 'Az' : 'Less'}</span>
+                        <span class="ins-heat-dot l0"></span>
+                        <span class="ins-heat-dot l1"></span>
+                        <span class="ins-heat-dot l2"></span>
+                        <span class="ins-heat-dot l3"></span>
+                        <span class="ins-heat-dot l4"></span>
+                        <span>${tr ? 'Çok' : 'More'}</span>
+                    </div>
+                </div>
+
+                <div class="ins-cal-weekdays">
+                    ${weekdays.map(w => `<span>${w}</span>`).join('')}
+                </div>
+                <div class="ins-cal-grid">
+                    ${cells.join('')}
+                </div>
+
+                ${detailPanelHtml}
+            </div>`;
+    }
+
+    renderInsights() {
+        const container = document.getElementById('statsInsights');
+        if (!container) return;
+        const tr = this.state.settings.language === 'tr';
+        const mode = this.state.insightsMode || 'month';
+        const drill = this.state.insightsDrill || null;
+        if (tr && !this.state.genresTr) this.loadTurkishGenreNames();
+
+        const { events, undated } = this.collectWatchEvents();
+
+        let chartCardHtml = '';
+        if (drill && drill.level === 'month') {
+            chartCardHtml = this.renderInsightsMonth(events, drill.year, drill.month, drill.selectedDay, tr);
+        } else if (drill && drill.level === 'year') {
+            chartCardHtml = this.renderInsightsYear(events, drill.year, tr);
+        } else {
+            chartCardHtml = this.renderInsightsOverview(events, undated, mode, tr);
+        }
 
         // ---- Top genres ----
         const counts = {};
@@ -348,22 +980,7 @@ class StatsMethods {
             : `<p class="ins-note">${tr ? 'Henüz izlenen yok.' : 'Nothing watched yet.'}</p>`;
 
         container.innerHTML = `
-            <div class="ins-card ins-chart-card">
-                <div class="ins-card-head">
-                    <div>
-                        <h3>${tr ? 'İzleme Geçmişi' : 'Watch History'}</h3>
-                        <span class="ins-sub">${mode === 'month'
-                            ? (tr ? 'Son 12 ay' : 'Last 12 months')
-                            : (tr ? 'Yıllara göre' : 'By year')} · ${this.formatMinutes(periodTotal)}</span>
-                    </div>
-                    <div class="ins-toggle">
-                        <button class="${mode === 'month' ? 'active' : ''}" onclick="app.setInsightsMode('month')">${tr ? 'Aylık' : 'Monthly'}</button>
-                        <button class="${mode === 'year' ? 'active' : ''}" onclick="app.setInsightsMode('year')">${tr ? 'Yıllık' : 'Yearly'}</button>
-                    </div>
-                </div>
-                <div class="ins-bars">${barsHtml}</div>
-                ${undatedNote}
-            </div>
+            ${chartCardHtml}
             <div class="ins-card ins-genres-card">
                 <div class="ins-card-head">
                     <div>
