@@ -50,8 +50,8 @@ class CineTrack {
                 watchlist: { field: '', direction: 'desc' }
             },
             listFilters: {
-                watched: { genre: 'all', query: '' },
-                watchlist: { genre: 'all', query: '' }
+                watched: { genre: 'all', query: '', mediaType: 'all' },
+                watchlist: { genre: 'all', query: '', mediaType: 'all' }
             },
             genres: {},
             scrollPositions: {},

@@ -170,29 +170,60 @@ class StatsMethods {
         const lang = this.state.settings.language;
         const container = document.getElementById(containerId);
         if (container) {
+            const isFilterable = containerId === 'watchedStats' || containerId === 'watchlistStats';
+            const activeMedia = isFilterable ? (this.state.listFilters?.[listKey]?.mediaType || 'all') : 'all';
+            const tr = lang === 'tr';
+
             const missingNote = stats.missingRuntime > 0
-                ? `<div class="stat-sub">${lang === 'tr' ? `${stats.missingRuntime} yapımın süresi bilinmiyor` : `${stats.missingRuntime} without runtime`}</div>`
+                ? `<div class="stat-sub">${tr ? `${stats.missingRuntime} yapımın süresi bilinmiyor` : `${stats.missingRuntime} without runtime`}</div>`
                 : '';
+
+            const movieClick = isFilterable ? `onclick="app.setListMediaFilter('${listKey}', 'movie')"` : '';
+            const tvClick = isFilterable ? `onclick="app.setListMediaFilter('${listKey}', 'tv')"` : '';
+            const allClick = isFilterable && activeMedia !== 'all' ? `onclick="app.setListMediaFilter('${listKey}', 'all')"` : '';
+
+            const movieTitle = isFilterable
+                ? (activeMedia === 'movie' ? (tr ? 'Tümünü göstermek için tekrar tıkla' : 'Click again to show all') : (tr ? 'Sadece filmleri göster' : 'Show movies only'))
+                : '';
+            const tvTitle = isFilterable
+                ? (activeMedia === 'tv' ? (tr ? 'Tümünü göstermek için tekrar tıkla' : 'Click again to show all') : (tr ? 'Sadece dizileri göster' : 'Show TV shows only'))
+                : '';
+            const allTitle = isFilterable && activeMedia !== 'all'
+                ? (tr ? 'Filtreyi kaldır ve tümünü göster' : 'Clear filter and show all')
+                : '';
+
+            const movieFilterTag = isFilterable && activeMedia === 'movie'
+                ? `<span class="stat-filter-pill"><i class="fas fa-filter"></i> ${tr ? 'Aktif' : 'Active'}</span>`
+                : '';
+            const tvFilterTag = isFilterable && activeMedia === 'tv'
+                ? `<span class="stat-filter-pill"><i class="fas fa-filter"></i> ${tr ? 'Aktif' : 'Active'}</span>`
+                : '';
+            const resetSub = isFilterable && activeMedia !== 'all'
+                ? `<div class="stat-sub stat-reset-hint"><i class="fas fa-rotate-left"></i> ${tr ? 'Tümünü Göster' : 'Show All'}</div>`
+                : missingNote;
+
             container.innerHTML = `
-                <div class="stat-item">
+                <div class="stat-item ${isFilterable ? 'is-clickable' : ''} ${activeMedia === 'movie' ? 'is-filter-active' : ''}" ${movieClick} title="${movieTitle}">
+                    ${movieFilterTag}
                     <div class="stat-main">
                         <span class="stat-value">${stats.movies}</span>
-                        <span class="stat-label">${lang === 'tr' ? 'Film' : 'Movies'}</span>
+                        <span class="stat-label">${tr ? 'Film' : 'Movies'}</span>
                     </div>
                 </div>
-                <div class="stat-item">
+                <div class="stat-item ${isFilterable ? 'is-clickable' : ''} ${activeMedia === 'tv' ? 'is-filter-active' : ''}" ${tvClick} title="${tvTitle}">
+                    ${tvFilterTag}
                     <div class="stat-main">
                         <span class="stat-value">${stats.tv}</span>
-                        <span class="stat-label">${lang === 'tr' ? 'Dizi' : 'Shows'}</span>
+                        <span class="stat-label">${tr ? 'Dizi' : 'Shows'}</span>
                     </div>
-                    <div class="stat-sub">${stats.episodes} ${lang === 'tr' ? 'Bölüm' : 'Episodes'}</div>
+                    <div class="stat-sub">${stats.episodes} ${tr ? 'Bölüm' : 'Episodes'}</div>
                 </div>
-                <div class="stat-item primary">
+                <div class="stat-item primary ${isFilterable && activeMedia !== 'all' ? 'is-clickable' : ''}" ${allClick} title="${allTitle}">
                     <div class="stat-main">
                         <span class="stat-value">${this.formatMinutes(stats.totalMinutes)}</span>
-                        <span class="stat-label">${lang === 'tr' ? 'Toplam Süre' : 'Total Time'}</span>
+                        <span class="stat-label">${tr ? 'Toplam Süre' : 'Total Time'}</span>
                     </div>
-                    ${missingNote}
+                    ${resetSub}
                 </div>
             `;
         }

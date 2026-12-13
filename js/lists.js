@@ -390,7 +390,11 @@ class ListsMethods {
         const container = document.getElementById(containerId);
         if (!container) return;
 
-        const list = this.state[listKey] || [];
+        const rawList = this.state[listKey] || [];
+        const activeMedia = (this.state.listFilters && this.state.listFilters[listKey]?.mediaType) || 'all';
+        const list = activeMedia === 'all'
+            ? rawList
+            : rawList.filter(item => activeMedia === 'tv' ? this.isTvItem(item) : !this.isTvItem(item));
         const activeGenre = (this.state.listFilters && this.state.listFilters[listKey]?.genre) || 'all';
         const lang = this.state.settings.language || 'tr';
 
@@ -432,11 +436,29 @@ class ListsMethods {
         }).join('');
     }
 
+    setListMediaFilter(listKey, mediaType) {
+        if (!this.state.listFilters) {
+            this.state.listFilters = {
+                watched: { genre: 'all', query: '', mediaType: 'all' },
+                watchlist: { genre: 'all', query: '', mediaType: 'all' }
+            };
+        }
+        if (!this.state.listFilters[listKey]) {
+            this.state.listFilters[listKey] = { genre: 'all', query: '', mediaType: 'all' };
+        }
+        const current = this.state.listFilters[listKey].mediaType || 'all';
+        this.state.listFilters[listKey].mediaType = (current === mediaType && mediaType !== 'all') ? 'all' : mediaType;
+
+        const statsContainerId = listKey === 'watched' ? 'watchedStats' : 'watchlistStats';
+        this.renderDetailedStats(listKey, statsContainerId);
+        this.renderUserList(listKey);
+    }
+
     setListGenreFilter(listKey, genreId) {
         if (!this.state.listFilters) {
             this.state.listFilters = {
-                watched: { genre: 'all', query: '' },
-                watchlist: { genre: 'all', query: '' }
+                watched: { genre: 'all', query: '', mediaType: 'all' },
+                watchlist: { genre: 'all', query: '', mediaType: 'all' }
             };
         }
         const current = this.state.listFilters[listKey].genre;
@@ -449,6 +471,19 @@ class ListsMethods {
         this.renderUserList(listKey);
     }
 
+    resetListFilters(listKey) {
+        if (!this.state.listFilters) {
+            this.state.listFilters = {
+                watched: { genre: 'all', query: '', mediaType: 'all' },
+                watchlist: { genre: 'all', query: '', mediaType: 'all' }
+            };
+        }
+        this.state.listFilters[listKey] = { genre: 'all', query: '', mediaType: 'all' };
+        const statsContainerId = listKey === 'watched' ? 'watchedStats' : 'watchlistStats';
+        this.renderDetailedStats(listKey, statsContainerId);
+        this.renderUserList(listKey);
+    }
+
     renderUserList(listKey) {
         const containerId = listKey === 'watched' ? 'watchedList' : 'watchlist';
         const container = document.getElementById(containerId);
@@ -456,16 +491,22 @@ class ListsMethods {
 
         if (!this.state.listFilters) {
             this.state.listFilters = {
-                watched: { genre: 'all', query: '' },
-                watchlist: { genre: 'all', query: '' }
+                watched: { genre: 'all', query: '', mediaType: 'all' },
+                watchlist: { genre: 'all', query: '', mediaType: 'all' }
             };
         }
 
         const filterState = this.state.listFilters[listKey];
+        const activeMedia = filterState.mediaType || 'all';
         const rawList = this.state[listKey] || [];
 
+        // 0. Filter by mediaType (movie / tv)
+        let filtered = activeMedia === 'all'
+            ? rawList
+            : rawList.filter(item => activeMedia === 'tv' ? this.isTvItem(item) : !this.isTvItem(item));
+
         // 1. Filter by category
-        let filtered = rawList.filter(item => this.itemMatchesGenre(item, filterState.genre));
+        filtered = filtered.filter(item => this.itemMatchesGenre(item, filterState.genre));
 
         // 2. Filter by search query if any
         if (filterState.query && filterState.query.trim()) {
@@ -483,22 +524,27 @@ class ListsMethods {
             const isTr = this.state.settings.language === 'tr';
             const catObj = LIST_GENRES_CONFIG.find(c => c.id === filterState.genre);
             const catName = catObj ? (catObj[this.state.settings.language] || catObj.tr) : '';
+            const hasFilter = filterState.genre !== 'all' || activeMedia !== 'all';
 
             const emptyMsg = filterState.genre !== 'all'
-                ? (isTr ? `"${catName}" kategorisinde henüz film veya dizi bulunmuyor.` : `No movies or TV shows found in the "${catName}" category.`)
-                : (filterState.query
-                    ? (isTr ? 'Aramanıza uygun içerik bulunamadı.' : 'No results found matching your search.')
-                    : (isTr ? 'Bu liste henüz boş.' : 'This list is currently empty.'));
+                ? (isTr ? `"${catName}" kategorisinde uygun içerik bulunmuyor.` : `No matching titles found in "${catName}".`)
+                : (activeMedia === 'tv'
+                    ? (isTr ? 'Bu listede henüz dizi bulunmuyor.' : 'No TV shows in this list yet.')
+                    : (activeMedia === 'movie'
+                        ? (isTr ? 'Bu listede henüz film bulunmuyor.' : 'No movies in this list yet.')
+                        : (filterState.query
+                            ? (isTr ? 'Aramanıza uygun içerik bulunamadı.' : 'No results found matching your search.')
+                            : (isTr ? 'Bu liste henüz boş.' : 'This list is currently empty.'))));
 
-            const resetBtnText = isTr ? 'Tüm Kategorileri Göster' : 'Show All Categories';
+            const resetBtnText = isTr ? 'Tümünü Göster' : 'Show All';
 
             container.innerHTML = `
                 <div class="list-empty-state">
                     <div class="empty-icon-wrap"><i class="fas fa-film"></i></div>
                     <div class="empty-title">${isTr ? 'İçerik Bulunamadı' : 'No Content Found'}</div>
                     <p class="empty-desc">${emptyMsg}</p>
-                    ${filterState.genre !== 'all' ? `
-                        <button class="empty-reset-btn" onclick="app.setListGenreFilter('${listKey}', 'all')">
+                    ${hasFilter ? `
+                        <button class="empty-reset-btn" onclick="app.resetListFilters('${listKey}')">
                             <i class="fas fa-layer-group"></i> <span>${resetBtnText}</span>
                         </button>
                     ` : ''}
