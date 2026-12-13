@@ -319,6 +319,15 @@ class SpotlightMethods {
         this.showToast(isTr ? '✓ Yapım İzlediklerim listenize taşındı!' : '✓ Moved to your Watched list!', 'fa-check-circle');
     }
 
+    removeRecentlyPlayed(id, type = '') {
+        if (!Array.isArray(this.state.recentlyPlayed)) return;
+        this.state.recentlyPlayed = this.state.recentlyPlayed.filter(item =>
+            !(Number(item.id) === Number(id) && (!type || item.type === type))
+        );
+        this.saveRecentlyPlayed();
+        this.renderRecentlyPlayed();
+    }
+
     renderRecentlyPlayed() {
         const section = document.getElementById('recentlyWatchedSection');
         const container = document.getElementById('recentlyWatchedResults');
@@ -345,10 +354,16 @@ class SpotlightMethods {
             const continueLabel = resumeTime > 15 && pct < 95
                 ? `${this.formatClock(resumeTime)}${pct > 0 ? ` · %${pct}` : ''}`
                 : (isTr ? 'Kaldığın Yer' : 'Continue');
+            const removeTitle = isTr ? 'Son izlenenlerden kaldır' : 'Remove from recently watched';
             return `
                 <div class="movie-card recent-movie-card" onclick="app.playMovie(${movie.id}, '${movie.type}')">
                     <div class="poster-wrapper">
                         ${badgeHtml}
+                        <button type="button" class="recent-remove-btn"
+                            onclick="event.stopPropagation(); app.removeRecentlyPlayed(${movie.id}, '${movie.type}')"
+                            title="${removeTitle}" aria-label="${removeTitle}">
+                            <i class="fas fa-times"></i>
+                        </button>
                         <img class="movie-poster" src="${CONFIG.BASE_IMG + movie.poster_path}" alt="${this.escapeHtml(movie.title)}" loading="lazy">
                         <div class="movie-info">
                             <div class="movie-title">${this.escapeHtml(movie.title)}</div>
