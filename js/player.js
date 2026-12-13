@@ -17,14 +17,23 @@ class PlayerMethods {
             ? 'vidsrc'
             : (validSources.includes(savedSource) ? savedSource : 'vidsrc');
 
+        this.initPlaybackProgressListener();
+        this.hideNextEpisodePrompt();
+
         this.state.player = {
             id,
             type,
+            embedId: id,
+            embedType: type,
             season: startSeason,
             episode: startEpisode,
             source: resolvedSource,
             selectedSubUrl: '',
-            trSubs: []
+            trSubs: [],
+            trailerKey: null,
+            currentSeasonEpisodeCount: 0,
+            autoMarkedKey: '',
+            editions: []
         };
 
         // Switch to watch view
@@ -33,23 +42,39 @@ class PlayerMethods {
         // Show loading state in player
         const iframe = document.getElementById('moviePlayer');
         if (iframe) iframe.src = '';
+        const trailerBtn = document.getElementById('watchTrailerBtn');
+        if (trailerBtn) trailerBtn.style.display = 'none';
 
         try {
-            // Fetch detailed info with credits & external_ids (IMDb ID for UTF-8 Turkish subtitles)
+            // Fetch detailed info with credits, external_ids, videos & recommendations
             const apiLang = this.state.settings.language === 'tr' ? 'tr-TR' : 'en-US';
-            const res = await fetch(`https://api.themoviedb.org/3/${type}/${id}?api_key=${CONFIG.TMDB_KEY}&language=${apiLang}&append_to_response=credits,external_ids`);
+            const res = await fetch(`https://api.themoviedb.org/3/${type}/${id}?api_key=${CONFIG.TMDB_KEY}&language=${apiLang}&append_to_response=credits,external_ids,videos,recommendations`);
             const data = await res.json();
 
-            // If Turkish overview is empty, fallback to English overview
-            if (!data.overview && apiLang !== 'en-US') {
+            // If Turkish overview or videos are empty, fallback to English
+            const hasVideo = (data.videos?.results || []).some(v => v.site === 'YouTube');
+            if ((!data.overview || !hasVideo) && apiLang !== 'en-US') {
                 try {
-                    const enRes = await fetch(`https://api.themoviedb.org/3/${type}/${id}?api_key=${CONFIG.TMDB_KEY}&language=en-US`);
+                    const enRes = await fetch(`https://api.themoviedb.org/3/${type}/${id}?api_key=${CONFIG.TMDB_KEY}&language=en-US&append_to_response=videos`);
                     const enData = await enRes.json();
-                    if (enData.overview) data.overview = enData.overview;
+                    if (!data.overview && enData.overview) data.overview = enData.overview;
+                    if (!hasVideo && enData.videos?.results?.length) data.videos = enData.videos;
                 } catch (e) { }
             }
 
             this.state.currentMovieData = data;
+
+            // Pick best official YouTube trailer
+            const ytVideos = (data.videos?.results || []).filter(v => v.site === 'YouTube' && v.key);
+            const bestTrailer =
+                ytVideos.find(v => v.type === 'Trailer' && v.official) ||
+                ytVideos.find(v => v.type === 'Trailer') ||
+                ytVideos.find(v => v.type === 'Teaser') ||
+                ytVideos[0] || null;
+            this.state.player.trailerKey = bestTrailer ? bestTrailer.key : null;
+            if (trailerBtn) {
+                trailerBtn.style.display = this.state.player.trailerKey ? 'flex' : 'none';
+            }
 
             // Populate Header Title & Meta
             const titleEl = document.getElementById('watchMovieTitle');
@@ -97,6 +122,7 @@ class PlayerMethods {
             this.updateWatchActionsUI();
             this.updatePlayerSrc();
             this.fetchTurkishSubtitles();
+            this.loadMovieEditions(id, type, data);
         } catch (e) {
             console.error('Play error:', e);
         }
@@ -177,18 +203,31 @@ class PlayerMethods {
         // 1. Overview text
         const overview = data.overview || (isTr ? 'Bu yapım için henüz bir özet veya açıklama bulunmuyor.' : 'No overview available for this title.');
 
-        // 2. Credits: Cast & Directors/Creators
+        // 2. Credits: Cast & Directors/Creators (clickable to open filmography modal)
         const credits = data.credits || {};
         const castList = credits.cast || [];
         const crewList = credits.crew || [];
 
-        let directorOrCreator = '';
+        let directorOrCreatorHtml = '—';
         if (isTv) {
-            const creators = (data.created_by || []).map(c => c.name).join(', ');
-            directorOrCreator = creators || (crewList.find(c => c.job === 'Executive Producer')?.name || '—');
+            const creators = (data.created_by || []).filter(c => c.id && c.name);
+            if (creators.length) {
+                directorOrCreatorHtml = creators.map(c =>
+                    `<button type="button" class="person-inline-link" onclick="app.openPersonModal(${c.id})">${this.escapeHtml(c.name)}</button>`
+                ).join(', ');
+            } else {
+                const exec = crewList.find(c => c.job === 'Executive Producer');
+                if (exec?.id) {
+                    directorOrCreatorHtml = `<button type="button" class="person-inline-link" onclick="app.openPersonModal(${exec.id})">${this.escapeHtml(exec.name)}</button>`;
+                }
+            }
         } else {
-            const directors = crewList.filter(c => c.job === 'Director').map(c => c.name).join(', ');
-            directorOrCreator = directors || '—';
+            const directors = crewList.filter(c => c.job === 'Director' && c.id && c.name);
+            if (directors.length) {
+                directorOrCreatorHtml = directors.map(d =>
+                    `<button type="button" class="person-inline-link" onclick="app.openPersonModal(${d.id})">${this.escapeHtml(d.name)}</button>`
+                ).join(', ');
+            }
         }
 
         // 3. Score
@@ -215,23 +254,48 @@ class PlayerMethods {
             .map(g => `<span class="detail-genre-chip">${g.name}</span>`)
             .join('');
 
-        // 7. Cast Cards (up to 18 actors)
+        // 7. Cast Cards (up to 18 actors, clickable to open person filmography modal)
         const castHtml = castList.slice(0, 18).map(c => {
             const avatarHtml = c.profile_path
-                ? `<img src="${CONFIG.BASE_IMG + c.profile_path}" alt="${c.name}" loading="lazy">`
+                ? `<img src="${CONFIG.BASE_IMG + c.profile_path}" alt="${this.escapeHtml(c.name)}" loading="lazy">`
                 : `<div class="cast-avatar-fallback"><i class="fas fa-user"></i></div>`;
             return `
-                <div class="cast-card">
+                <div class="cast-card is-clickable" onclick="app.openPersonModal(${c.id})" title="${this.escapeHtml(c.name)} — ${isTr ? 'Filmografiyi gör' : 'View filmography'}">
                     <div class="cast-avatar">
                         ${avatarHtml}
                     </div>
                     <div class="cast-info">
-                        <div class="cast-name" title="${c.name}">${c.name}</div>
-                        <div class="cast-character" title="${c.character || ''}">${c.character || ''}</div>
+                        <div class="cast-name" title="${this.escapeHtml(c.name)}">${this.escapeHtml(c.name)}</div>
+                        <div class="cast-character" title="${this.escapeHtml(c.character || '')}">${this.escapeHtml(c.character || '')}</div>
                     </div>
                 </div>
             `;
         }).join('');
+
+        // 7b. Similar / Recommended titles shelf
+        const recs = (data.recommendations?.results || [])
+            .filter(r => r && r.poster_path && Number(r.id) !== Number(data.id))
+            .slice(0, 14);
+        const similarHtml = recs.length ? recs.map(r => {
+            const rType = r.media_type || type;
+            const rTitle = r.original_title || r.original_name || r.title || r.name || '';
+            const rYear = (r.release_date || r.first_air_date || '').split('-')[0];
+            const rScore = typeof r.vote_average === 'number' && r.vote_average > 0 ? r.vote_average.toFixed(1) : '';
+            const inWatched = this.isInList('watched', r.id);
+            const inWatchlist = this.isInList('watchlist', r.id);
+            return `
+                <div class="similar-card" onclick="app.playMovie(${r.id}, '${rType}')" title="${this.escapeHtml(rTitle)}">
+                    <div class="similar-poster">
+                        <img src="${CONFIG.BASE_IMG + r.poster_path}" alt="${this.escapeHtml(rTitle)}" loading="lazy">
+                        ${rScore ? `<span class="similar-score"><i class="fas fa-star"></i> ${rScore}</span>` : ''}
+                        ${inWatched ? `<span class="similar-status watched" title="${isTr ? 'İzledim' : 'Watched'}"><i class="fas fa-check"></i></span>`
+                            : (inWatchlist ? `<span class="similar-status watchlist" title="${isTr ? 'Sırada' : 'Watchlist'}"><i class="fas fa-bookmark"></i></span>` : '')}
+                    </div>
+                    <div class="similar-title">${this.escapeHtml(rTitle)}</div>
+                    <div class="similar-year">${rYear}</div>
+                </div>
+            `;
+        }).join('') : '';
 
         // 8. Status translation
         let statusText = data.status || '—';
@@ -255,6 +319,10 @@ class PlayerMethods {
         }
 
         container.innerHTML = `
+            <div class="details-section personal-panel-section" id="watchPersonalPanel">
+                ${this.renderWatchPersonalPanelHtml ? this.renderWatchPersonalPanelHtml() : ''}
+            </div>
+
             <div class="details-section overview-section">
                 <div class="details-section-header">
                     <h3><i class="fas fa-align-left"></i> ${isTr ? 'Özet ve Hikaye' : 'Overview'}</h3>
@@ -266,7 +334,7 @@ class PlayerMethods {
             <div class="details-section cast-section">
                 <div class="details-section-header">
                     <h3><i class="fas fa-users"></i> ${isTr ? 'Oyuncu Kadrosu' : 'Cast'}</h3>
-                    <span class="details-section-sub">${castList.length} ${isTr ? 'Oyuncu' : 'Actors'}</span>
+                    <span class="details-section-sub">${castList.length} ${isTr ? 'Oyuncu' : 'Actors'} · ${isTr ? 'Filmografi için tıkla' : 'Click for filmography'}</span>
                 </div>
                 <div class="cast-scroll-wrapper">
                     <div class="cast-scroll">
@@ -283,7 +351,7 @@ class PlayerMethods {
                 <div class="details-bento-grid">
                     <div class="bento-info-card">
                         <span class="bento-label"><i class="fas fa-video"></i> ${isTv ? (isTr ? 'Yaratıcı' : 'Creator') : (isTr ? 'Yönetmen' : 'Director')}</span>
-                        <span class="bento-value">${directorOrCreator}</span>
+                        <span class="bento-value bento-links">${directorOrCreatorHtml}</span>
                     </div>
                     <div class="bento-info-card">
                         <span class="bento-label"><i class="fas fa-tags"></i> ${isTr ? 'Türler' : 'Genres'}</span>
@@ -329,6 +397,18 @@ class PlayerMethods {
                     ` : ''}
                 </div>
             </div>
+
+            ${similarHtml ? `
+            <div class="details-section similar-section">
+                <div class="details-section-header">
+                    <h3><i class="fas fa-sparkles"></i> ${isTr ? 'Benzer Yapımlar' : 'Similar Titles'}</h3>
+                    <span class="details-section-sub">${recs.length} ${isTr ? 'Öneri' : 'Picks'}</span>
+                </div>
+                <div class="similar-scroll">
+                    ${similarHtml}
+                </div>
+            </div>
+            ` : ''}
         `;
     }
 
@@ -359,6 +439,8 @@ class PlayerMethods {
                 ? (lang === 'tr' ? 'Sırada ✓' : 'Watchlist ✓')
                 : (lang === 'tr' ? 'Sırada' : 'Watchlist');
         }
+
+        this.updateWatchPersonalPanel?.();
     }
 
     async fetchTvMeta(id) {
@@ -432,9 +514,11 @@ class PlayerMethods {
         try {
             const res = await fetch(`https://api.themoviedb.org/3/tv/${this.state.player.id}/season/${season}?api_key=${CONFIG.TMDB_KEY}&language=${lang}`);
             const data = await res.json();
+            const epList = data.episodes || [];
+            this.state.player.currentSeasonEpisodeCount = epList.length;
 
             const uiLang = this.state.settings.language;
-            episodeGrid.innerHTML = (data.episodes || [])
+            episodeGrid.innerHTML = epList
                 .map(e => {
                     const isWatched = this.isEpisodeWatched(this.state.player.id, season, e.episode_number);
                     const isActive = this.state.player.episode == e.episode_number;
@@ -466,8 +550,13 @@ class PlayerMethods {
                 activeRow.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
             }
 
+            this.updateSeasonWatchedButton?.();
+            this.updateWatchPersonalPanel?.();
+
             if (isManualChange) {
                 this.state.player.selectedSubUrl = '';
+                this.state.player.autoMarkedKey = '';
+                this.hideNextEpisodePrompt();
                 this.updatePlayerSrc();
                 this.fetchTurkishSubtitles();
             }
@@ -479,12 +568,26 @@ class PlayerMethods {
     playEpisode(ep, btn) {
         this.state.player.episode = ep;
         this.state.player.selectedSubUrl = '';
+        this.state.player.autoMarkedKey = '';
+        this.hideNextEpisodePrompt();
         document.querySelectorAll('.ep-row').forEach(r => r.classList.remove('active'));
         document.querySelectorAll('.ep-btn').forEach(b => b.classList.remove('active'));
-        btn.classList.add('active');
-        btn.closest('.ep-row')?.classList.add('active');
+        if (btn) {
+            btn.classList.add('active');
+            btn.closest('.ep-row')?.classList.add('active');
+        } else {
+            document.querySelectorAll('#episodeGrid .ep-row').forEach(row => {
+                const epNum = Number(row.querySelector('.ep-num')?.textContent?.trim());
+                if (epNum === Number(ep)) {
+                    row.classList.add('active');
+                    row.querySelector('.ep-btn')?.classList.add('active');
+                    row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+                }
+            });
+        }
         this.updatePlayerSrc();
         this.fetchTurkishSubtitles();
+        this.updateWatchPersonalPanel?.();
     }
 
     updateSource(source, btn) {
@@ -725,19 +828,314 @@ class PlayerMethods {
         }
     }
 
+    progressKey(type, id, season = 1, episode = 1) {
+        return type === 'tv' ? `tv_${id}_${season}_${episode}` : `movie_${id}`;
+    }
+
+    getSavedProgress(type, id, season = 1, episode = 1) {
+        const key = this.progressKey(type, id, season, episode);
+        return this.state.playbackProgress?.[key] || null;
+    }
+
+    formatClock(seconds) {
+        const total = Math.max(0, Math.floor(seconds || 0));
+        const h = Math.floor(total / 3600);
+        const m = Math.floor((total % 3600) / 60);
+        const s = total % 60;
+        const pad = n => String(n).padStart(2, '0');
+        return h > 0 ? `${h}:${pad(m)}:${pad(s)}` : `${m}:${pad(s)}`;
+    }
+
+    initPlaybackProgressListener() {
+        if (this._progressMsgBound) return;
+        this._progressMsgBound = true;
+        this._lastProgressSaveAt = 0;
+
+        window.addEventListener('message', (e) => {
+            if (this.state.currentView !== 'watch' || !this.state.player?.id) return;
+            let data = e.data;
+            if (typeof data === 'string') {
+                try { data = JSON.parse(data); } catch (_) { return; }
+            }
+            if (!data || typeof data !== 'object') return;
+
+            let currentTime = null;
+            let duration = null;
+            let ended = false;
+
+            // VidPrime official PostMessage
+            if (data.source === 'vidprime-player') {
+                if (typeof data.currentTime === 'number') currentTime = data.currentTime;
+                if (typeof data.duration === 'number') duration = data.duration;
+                if (data.event === 'ended') ended = true;
+            }
+            // VidSrc official PLAYER_EVENT
+            else if (data.type === 'PLAYER_EVENT' && data.data) {
+                if (typeof data.data.player_progress === 'number') currentTime = data.data.player_progress;
+                if (typeof data.data.player_duration === 'number') duration = data.data.player_duration;
+                if (data.data.player_status === 'completed') ended = true;
+            }
+            // Generic fallback
+            else if (typeof data.currentTime === 'number') {
+                currentTime = data.currentTime;
+                if (typeof data.duration === 'number') duration = data.duration;
+                if (String(data.event || '').toLowerCase() === 'ended') ended = true;
+            }
+
+            if (currentTime === null && !ended) return;
+
+            const { id, type, season, episode } = this.state.player;
+            const key = this.progressKey(type, id, season, episode);
+            const pct = (duration && duration > 0 && currentTime !== null)
+                ? Math.min(100, Math.round((currentTime / duration) * 100))
+                : (ended ? 100 : 0);
+
+            // Auto-mark TV episode as watched when >= 90% or ended
+            if (type === 'tv' && (ended || (pct >= 90 && duration > 300))) {
+                if (this.state.player.autoMarkedKey !== key) {
+                    this.state.player.autoMarkedKey = key;
+                    const newlyMarked = this.markEpisodeWatchedAuto(id, season, episode);
+                    const tr = this.state.settings.language === 'tr';
+                    if (newlyMarked) {
+                        this.showToast(
+                            tr ? `S${season}E${episode} otomatik izlendi işaretlendi` : `S${season}E${episode} auto-marked watched`,
+                            'fa-check-circle'
+                        );
+                    }
+                    this.showNextEpisodePrompt();
+                }
+            }
+
+            // Throttle persistence to every 5 seconds (or immediately on ended)
+            const now = Date.now();
+            if (!ended && now - this._lastProgressSaveAt < 5000) return;
+            this._lastProgressSaveAt = now;
+
+            if (currentTime !== null && currentTime >= 5) {
+                if (!this.state.playbackProgress) this.state.playbackProgress = {};
+                this.state.playbackProgress[key] = {
+                    time: Math.floor(currentTime),
+                    duration: duration ? Math.floor(duration) : 0,
+                    pct,
+                    updatedAt: now
+                };
+                if (this.state.user) {
+                    localStorage.setItem(`ct_${this.state.user}_playbackProgress`, JSON.stringify(this.state.playbackProgress));
+                }
+
+                // Mirror progress onto recentlyPlayed card
+                const recItem = this.state.recentlyPlayed?.find(r => Number(r.id) === Number(id));
+                if (recItem) {
+                    recItem.progressPct = pct;
+                    recItem.resumeAt = Math.floor(currentTime);
+                    recItem.duration = duration ? Math.floor(duration) : (recItem.duration || 0);
+                    this.saveRecentlyPlayed();
+                }
+            }
+        });
+    }
+
+    showNextEpisodePrompt() {
+        const prompt = document.getElementById('nextEpisodePrompt');
+        if (!prompt) return;
+        const { type, season, episode, currentSeasonEpisodeCount } = this.state.player;
+        if (type !== 'tv') return;
+        const nextEp = Number(episode) + 1;
+        if (!currentSeasonEpisodeCount || nextEp > currentSeasonEpisodeCount) return;
+
+        const tr = this.state.settings.language === 'tr';
+        prompt.innerHTML = `
+            <button type="button" class="next-ep-go-btn" onclick="app.playNextEpisodeInSeason()">
+                <i class="fas fa-forward-step"></i>
+                <span>${tr ? `Sonraki Bölüm (S${season}E${nextEp})` : `Next Episode (S${season}E${nextEp})`}</span>
+            </button>
+            <button type="button" class="next-ep-close-btn" onclick="app.hideNextEpisodePrompt()" aria-label="Kapat">
+                <i class="fas fa-times"></i>
+            </button>`;
+        prompt.style.display = 'flex';
+    }
+
+    hideNextEpisodePrompt() {
+        const prompt = document.getElementById('nextEpisodePrompt');
+        if (prompt) prompt.style.display = 'none';
+    }
+
+    playNextEpisodeInSeason() {
+        const nextEp = Number(this.state.player.episode) + 1;
+        this.hideNextEpisodePrompt();
+        this.playEpisode(nextEp, null);
+    }
+
+    // --- Alternate Cuts / Extended Editions (Watch Page Selector) ---
+
+    async loadMovieEditions(id, type, data) {
+        const container = document.getElementById('editionControl');
+        if (!container) return;
+
+        const numId = Number(id);
+        const curatedGroup = (typeof MOVIE_EDITION_GROUPS !== 'undefined' ? MOVIE_EDITION_GROUPS : [])
+            .find(g => g.editions.some(ed => Number(ed.id) === numId && ed.type === type));
+
+        let editions = curatedGroup ? curatedGroup.editions.map(ed => ({ ...ed })) : [];
+        const sameIdNote = (type === 'movie' && typeof SAME_ID_EXTENDED_NOTES !== 'undefined')
+            ? SAME_ID_EXTENDED_NOTES[numId]
+            : null;
+
+        this.state.player.editions = editions;
+        this.renderMovieEditions(sameIdNote);
+
+        // If not in curated multi-ID groups, auto-check TMDB for any standalone alternate cut entry
+        if (!editions.length && type === 'movie' && data) {
+            const baseTitle = (data.original_title || data.title || '').trim();
+            if (!baseTitle || baseTitle.length < 3) return;
+            try {
+                const res = await fetch(`https://api.themoviedb.org/3/search/movie?api_key=${CONFIG.TMDB_KEY}&query=${encodeURIComponent(baseTitle)}&language=en-US`);
+                if (!res.ok) return;
+                const json = await res.json();
+                const normBase = baseTitle.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+                const cutRe = /\b(extended|director'?s?\s*cut|final\s*cut|ultimate\s*(cut|edition)|special\s*edition|encore|more\s*fun\s*stuff|snyder|unrated|redux|noir|black\s*(&|and)\s*chrome|donner\s*cut|rogue\s*cut)\b/i;
+
+                const discovered = (json.results || []).filter(r => {
+                    if (!r || Number(r.id) === numId) return false;
+                    const t = (r.original_title || r.title || '').trim();
+                    const normT = t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+                    return normT.startsWith(normBase) && cutRe.test(t);
+                }).slice(0, 3);
+
+                // Ignore stale response if user navigated away
+                if (Number(this.state.player?.id) !== numId) return;
+
+                if (discovered.length) {
+                    const tr = this.state.settings.language === 'tr';
+                    editions = [
+                        {
+                            id: numId,
+                            type: 'movie',
+                            tr: 'Orijinal Sürüm',
+                            en: 'Original Cut',
+                            badge: data.runtime ? `${data.runtime} dk` : ''
+                        },
+                        ...discovered.map(r => {
+                            const rawT = r.original_title || r.title || '';
+                            const shortCut = rawT.replace(new RegExp(`^${baseTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[:–—-]?\\s*`, 'i'), '').trim() || rawT;
+                            return {
+                                id: r.id,
+                                type: 'movie',
+                                tr: shortCut,
+                                en: shortCut,
+                                badge: (r.release_date || '').slice(0, 4) || (tr ? 'Özel' : 'Alt')
+                            };
+                        })
+                    ];
+                    this.state.player.editions = editions;
+                    this.renderMovieEditions(sameIdNote);
+                }
+            } catch (e) {
+                console.warn('Alternate cut lookup skipped:', e);
+            }
+        }
+    }
+
+    renderMovieEditions(sameIdNote = null) {
+        const container = document.getElementById('editionControl');
+        const chipsEl = document.getElementById('editionChips');
+        const noteEl = document.getElementById('editionNote');
+        if (!container || !chipsEl || !noteEl) return;
+
+        const tr = this.state.settings.language === 'tr';
+        const editions = this.state.player?.editions || [];
+        const activeEmbedId = Number(this.state.player?.embedId || this.state.player?.id);
+        const activeEmbedType = this.state.player?.embedType || this.state.player?.type;
+
+        if (!editions.length && !sameIdNote) {
+            container.style.display = 'none';
+            return;
+        }
+
+        container.style.display = 'flex';
+
+        if (editions.length) {
+            chipsEl.style.display = 'flex';
+            chipsEl.innerHTML = editions.map(ed => {
+                const isActive = Number(ed.id) === activeEmbedId && ed.type === activeEmbedType;
+                const label = tr ? (ed.tr || ed.en) : (ed.en || ed.tr);
+                const badge = ed.badge ? `<span class="edition-badge">${this.escapeHtml(ed.badge)}</span>` : '';
+                return `
+                    <button type="button" class="edition-chip ${isActive ? 'active' : ''}"
+                        onclick="app.selectMovieEdition(${ed.id}, '${ed.type}')">
+                        <span>${this.escapeHtml(label)}</span>
+                        ${badge}
+                    </button>`;
+            }).join('');
+        } else {
+            chipsEl.style.display = 'none';
+            chipsEl.innerHTML = '';
+        }
+
+        if (sameIdNote) {
+            noteEl.style.display = 'block';
+            const noteText = tr ? sameIdNote.tr : sameIdNote.en;
+            noteEl.innerHTML = `<i class="fas fa-circle-info"></i> <strong>${this.escapeHtml(noteText)}</strong> — ${tr
+                ? 'Bu sürüm TMDB ve kaynaklarda ayrı bir ID yerine aynı film altında barındırılır; farklı sürüm için oynatıcı içi sunucu değiştirebilirsin.'
+                : 'Hosted under the same TMDB ID on embed servers; try switching servers inside the player for the extended rip.'}`;
+        } else {
+            noteEl.style.display = 'none';
+            noteEl.innerHTML = '';
+        }
+    }
+
+    selectMovieEdition(editionId, editionType) {
+        const targetId = Number(editionId);
+        const currentEmbedId = Number(this.state.player.embedId || this.state.player.id);
+        const currentEmbedType = this.state.player.embedType || this.state.player.type;
+        if (targetId === currentEmbedId && editionType === currentEmbedType) return;
+
+        // Switching between movie <-> TV miniseries (e.g. Hateful Eight Theatrical <-> 4-Ep Extended)
+        if (editionType !== this.state.player.type) {
+            this.playMovie(targetId, editionType);
+            return;
+        }
+
+        this.state.player.embedId = targetId;
+        this.state.player.embedType = editionType;
+        this.state.player.selectedSubUrl = '';
+
+        const tr = this.state.settings.language === 'tr';
+        const chosen = (this.state.player.editions || []).find(ed => Number(ed.id) === targetId);
+        if (chosen) {
+            const label = tr ? (chosen.tr || chosen.en) : (chosen.en || chosen.tr);
+            this.showToast(tr ? `Sürüm değiştirildi: ${label}` : `Switched cut: ${label}`, 'fa-film');
+        }
+
+        this.renderMovieEditions();
+        this.updatePlayerSrc();
+    }
+
     updatePlayerSrc() {
         const iframe = document.getElementById('moviePlayer');
-        const { id, type, season, episode, source, selectedSubUrl } = this.state.player;
+        const { id, type, embedId, embedType, season, episode, source, selectedSubUrl } = this.state.player;
+        const activeId = embedId || id;
+        const activeType = embedType || type;
+
+        // Check saved resume timestamp (>15s and <93% watched)
+        const savedProg = this.getSavedProgress(activeType, activeId, season, episode);
+        const resumeSec = (savedProg && savedProg.time > 15 && (!savedProg.pct || savedProg.pct < 93))
+            ? savedProg.time
+            : 0;
 
         // Save recently played
         if (this.state.currentMovieData && this.state.currentMovieData.id === id) {
             const meta = this.state.currentMovieData;
+            const prevEntry = this.state.recentlyPlayed.find(r => r.id === id);
             let list = this.state.recentlyPlayed.filter(r => r.id !== id);
             list.unshift({
                 id, type, season, episode,
                 timestamp: Date.now(),
                 title: meta.original_title || meta.original_name || meta.title || meta.name || '',
-                poster_path: meta.poster_path || ''
+                poster_path: meta.poster_path || '',
+                progressPct: savedProg?.pct ?? (prevEntry && prevEntry.season == season && prevEntry.episode == episode ? prevEntry.progressPct || 0 : 0),
+                resumeAt: savedProg?.time ?? 0,
+                duration: savedProg?.duration ?? 0
             });
             if (list.length > 30) list = list.slice(0, 30);
             this.state.recentlyPlayed = list;
@@ -753,38 +1151,48 @@ class PlayerMethods {
         const autoTrSub = this.state.settings.autoTurkishSub;
 
         if (source === 'superembed') {
-            let url = type === 'movie'
-                ? `https://multiembed.mov/?video_id=${id}&tmdb=1`
-                : `https://multiembed.mov/?video_id=${id}&tmdb=1&s=${s}&e=${e}`;
+            let url = activeType === 'movie'
+                ? `https://multiembed.mov/?video_id=${activeId}&tmdb=1`
+                : `https://multiembed.mov/?video_id=${activeId}&tmdb=1&s=${s}&e=${e}`;
             const subToInject = selectedSubUrl || (autoTrSub && this.state.player.trSubs?.[0]?.url) || '';
             if (subToInject) {
                 url += `&sub_url=${encodeURIComponent(subToInject)}&sub_label=Turkce`;
             }
             embedUrl = url;
         } else if (source === 'vidprime') {
-            const params = `autoplay=${autoPlayNum}&theme=${theme}`;
-            embedUrl = type === 'movie'
-                ? `https://vidprime.top/movie/${id}?${params}`
-                : `https://vidprime.top/tv/${id}/${s}/${e}?${params}`;
+            let params = `autoplay=${autoPlayNum}&theme=${theme}`;
+            if (resumeSec > 0) params += `&t=${resumeSec}`;
+            embedUrl = activeType === 'movie'
+                ? `https://vidprime.top/movie/${activeId}?${params}`
+                : `https://vidprime.top/tv/${activeId}/${s}/${e}?${params}`;
         } else if (source === 'vidzee') {
-            embedUrl = type === 'movie'
-                ? `https://player.vidzee.wtf/embed/movie/${id}`
-                : `https://player.vidzee.wtf/embed/tv/${id}/${s}/${e}`;
+            embedUrl = activeType === 'movie'
+                ? `https://player.vidzee.wtf/embed/movie/${activeId}`
+                : `https://player.vidzee.wtf/embed/tv/${activeId}/${s}/${e}`;
         } else if (source === 'mapple') {
-            embedUrl = type === 'movie'
-                ? `https://mapple.fun/watch/movie/${id}`
-                : `https://mapple.fun/watch/tv/${id}-${s}-${e}`;
+            embedUrl = activeType === 'movie'
+                ? `https://mapple.fun/watch/movie/${activeId}`
+                : `https://mapple.fun/watch/tv/${activeId}-${s}-${e}`;
         } else {
             // Default: VidSrc (official main domain vidsrc.sh)
             // Uses ds_lang=tr,tur for built-in UTF-8 Turkish tracks, and sub_url when user picks a specific UTF-8 track
             let params = `autoplay=${autoPlayNum}`;
             if (autoTrSub) params += '&ds_lang=tr,tur';
+            if (resumeSec > 0) params += `&startAt=${resumeSec}`;
             if (selectedSubUrl) {
                 params += `&sub_url=${encodeURIComponent(selectedSubUrl)}&sub_label=${encodeURIComponent('Türkçe (UTF-8)')}&sub_lang=tr`;
             }
-            embedUrl = type === 'movie'
-                ? `https://vidsrc.sh/embed/movie/${id}?${params}`
-                : `https://vidsrc.sh/embed/tv/${id}/${s}/${e}?${params}&autonext=1`;
+            embedUrl = activeType === 'movie'
+                ? `https://vidsrc.sh/embed/movie/${activeId}?${params}`
+                : `https://vidsrc.sh/embed/tv/${activeId}/${s}/${e}?${params}&autonext=1`;
+        }
+
+        if (resumeSec > 0 && (source === 'vidsrc' || source === 'vidprime')) {
+            const tr = this.state.settings.language === 'tr';
+            this.showToast(
+                tr ? `Kaldığın yerden devam ediliyor (${this.formatClock(resumeSec)})` : `Resuming from ${this.formatClock(resumeSec)}`,
+                'fa-play-circle'
+            );
         }
 
         if (iframe) {

@@ -10,6 +10,18 @@ class CineTrack {
             ignored: [],
             watchedEpisodes: {},
             recentlyPlayed: [],
+            userRatings: {},
+            playbackProgress: {},
+            discoverFilters: {
+                open: false,
+                type: 'all',
+                genre: '',
+                decade: '',
+                minRating: '',
+                maxRuntime: '',
+                language: '',
+                sortBy: 'popularity.desc'
+            },
             spotlightPicks: [],
             spotlightActiveIndex: 0,
             page: 1,
@@ -102,6 +114,7 @@ class CineTrack {
     TransferMethods,
     RemindersMethods,
     ShareMethods,
+    ExtrasMethods,
 ].forEach(mixin => {
     Object.getOwnPropertyNames(mixin.prototype).forEach(name => {
         if (name === 'constructor') return;

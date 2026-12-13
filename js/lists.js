@@ -546,6 +546,9 @@ class ListsMethods {
             } else if (field === 'release_date') {
                 valA = a.release_date || a.first_air_date || '';
                 valB = b.release_date || b.first_air_date || '';
+            } else if (field === 'user_rating') {
+                valA = Number(this.state.userRatings?.[a.id] || 0);
+                valB = Number(this.state.userRatings?.[b.id] || 0);
             }
 
             if (valA < valB) return sortState.direction === 'asc' ? -1 : 1;
@@ -571,7 +574,7 @@ class ListsMethods {
                 const icon = btn.querySelector('i');
                 if (field === 'title') {
                     icon.className = direction === 'asc' ? 'fas fa-sort-alpha-down' : 'fas fa-sort-alpha-up';
-                } else if (field === 'vote_average') {
+                } else if (field === 'vote_average' || field === 'user_rating') {
                     icon.className = direction === 'desc' ? 'fas fa-sort-numeric-down-alt' : 'fas fa-sort-numeric-up';
                 } else if (field === 'release_date') {
                     icon.className = direction === 'desc' ? 'fas fa-sort-amount-down' : 'fas fa-sort-amount-up';
@@ -582,6 +585,7 @@ class ListsMethods {
                 const icon = btn.querySelector('i');
                 if (btn.getAttribute('onclick').includes("'title'")) icon.className = 'fas fa-sort-alpha-down';
                 if (btn.getAttribute('onclick').includes("'vote_average'")) icon.className = 'fas fa-star';
+                if (btn.getAttribute('onclick').includes("'user_rating'")) icon.className = 'fas fa-award';
                 if (btn.getAttribute('onclick').includes("'release_date'")) icon.className = 'fas fa-calendar-alt';
             }
         });

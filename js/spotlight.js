@@ -10,8 +10,8 @@ class SpotlightMethods {
         const section = document.getElementById('watchlistBannerSection');
         if (!section) return;
 
-        // Hide when searching or when browsing a specific catalog filter
-        if (this.state.isSearching || this.state.currentCatalog) {
+        // Hide when searching, browsing a specific catalog filter, or using advanced filters
+        if (this.state.isSearching || this.state.currentCatalog || this.hasActiveDiscoverFilters?.()) {
             section.style.display = 'none';
             return;
         }
@@ -329,7 +329,7 @@ class SpotlightMethods {
             return;
         }
 
-        if (this.state.isSearching || this.state.currentCatalog) {
+        if (this.state.isSearching || this.state.currentCatalog || this.hasActiveDiscoverFilters?.()) {
             section.style.display = 'none';
             return;
         }
@@ -338,20 +338,27 @@ class SpotlightMethods {
 
         container.innerHTML = this.state.recentlyPlayed.map(movie => {
             const badgeHtml = movie.type === 'tv' ? `<div class="movie-badge" style="background:var(--primary);color:white;font-size:0.68rem;padding:2px 7px;">S${movie.season} E${movie.episode}</div>` : '';
+            const prog = this.getSavedProgress?.(movie.type, movie.id, movie.season, movie.episode);
+            const pct = prog?.pct ?? movie.progressPct ?? 0;
+            const resumeTime = prog?.time ?? movie.resumeAt ?? 0;
+            const isTr = this.state.settings.language === 'tr';
+            const continueLabel = resumeTime > 15 && pct < 95
+                ? `${this.formatClock(resumeTime)}${pct > 0 ? ` · %${pct}` : ''}`
+                : (isTr ? 'Kaldığın Yer' : 'Continue');
             return `
                 <div class="movie-card recent-movie-card" onclick="app.playMovie(${movie.id}, '${movie.type}')">
                     <div class="poster-wrapper">
                         ${badgeHtml}
-                        <img class="movie-poster" src="${CONFIG.BASE_IMG + movie.poster_path}" alt="${movie.title}" loading="lazy">
+                        <img class="movie-poster" src="${CONFIG.BASE_IMG + movie.poster_path}" alt="${this.escapeHtml(movie.title)}" loading="lazy">
                         <div class="movie-info">
-                            <div class="movie-title">${movie.title}</div>
+                            <div class="movie-title">${this.escapeHtml(movie.title)}</div>
                             <div class="movie-meta">
-                                <span><i class="fas fa-play"></i> ${this.state.settings.language === 'tr' ? 'Kaldığın Yer' : 'Continue'}</span>
+                                <span><i class="fas fa-play"></i> ${continueLabel}</span>
                             </div>
                         </div>
                     </div>
                     <div class="recent-progress-bar">
-                        <div class="recent-progress-fill"></div>
+                        <div class="recent-progress-fill" style="width:${pct > 0 ? Math.max(pct, 6) : 35}%"></div>
                     </div>
                 </div>
             `;

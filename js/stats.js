@@ -392,6 +392,13 @@ class StatsMethods {
             ? `<span class="ins-watch-dur"><i class="fas fa-clock"></i> ${this.formatMinutes(entry.minutes)}</span>`
             : '';
 
+        const userRating = this.getUserRating ? this.getUserRating(entry.id) : 0;
+        const userRatingHtml = userRating > 0
+            ? `<span class="ins-user-rating"><i class="fas fa-award"></i> ${userRating}/10</span>`
+            : '';
+        const safeTitleArg = this.escapeHtml(entry.title).replace(/'/g, '&#39;');
+        const epsCsv = entry.type === 'tv' ? entry.episodes.join(',') : '';
+
         return `
             <div class="ins-watch-card" onclick="app.playMovie(${entry.id}, '${entry.type}')" title="${this.escapeHtml(entry.title)}">
                 <div class="ins-watch-poster">${posterHtml}</div>
@@ -399,13 +406,21 @@ class StatsMethods {
                     <div class="ins-watch-title">${this.escapeHtml(entry.title)}</div>
                     <div class="ins-watch-badges">
                         ${typeBadge}
+                        ${userRatingHtml}
                     </div>
                     <div class="ins-watch-meta">
                         ${durHtml}
                         ${ratingHtml}
                     </div>
                 </div>
-                <span class="ins-watch-play" aria-hidden="true"><i class="fas fa-play"></i></span>
+                <div class="ins-watch-card-actions">
+                    <button type="button" class="ins-watch-edit-date"
+                        onclick="event.stopPropagation(); app.openDateEditModal('${entry.type}', ${entry.id}, '${safeTitleArg}', ${entry.ts || 0}, '${epsCsv}')"
+                        title="${tr ? 'İzleme tarihini düzenle' : 'Edit watch date'}">
+                        <i class="fas fa-calendar-day"></i>
+                    </button>
+                    <span class="ins-watch-play" aria-hidden="true"><i class="fas fa-play"></i></span>
+                </div>
             </div>`;
     }
 
@@ -523,9 +538,14 @@ class StatsMethods {
                             ? (tr ? 'Son 12 ay' : 'Last 12 months')
                             : (tr ? 'Yıllara göre' : 'By year')} · ${this.formatMinutes(periodTotal)} · ${this.formatCountSummary(movies, episodes, tr)}</span>
                     </div>
-                    <div class="ins-toggle">
-                        <button class="${mode === 'month' ? 'active' : ''}" onclick="app.setInsightsMode('month')">${tr ? 'Aylık' : 'Monthly'}</button>
-                        <button class="${mode === 'year' ? 'active' : ''}" onclick="app.setInsightsMode('year')">${tr ? 'Yıllık' : 'Yearly'}</button>
+                    <div class="ins-head-right">
+                        <button type="button" class="ins-wrapped-btn" onclick="app.openWrappedModal()" title="${tr ? 'Paylaşılabilir Yıllık Özet Kartı oluştur' : 'Generate Shareable Yearly Recap Card'}">
+                            <i class="fas fa-wand-magic-sparkles"></i> <span>${tr ? 'Özet Kartı' : 'Wrapped'}</span>
+                        </button>
+                        <div class="ins-toggle">
+                            <button class="${mode === 'month' ? 'active' : ''}" onclick="app.setInsightsMode('month')">${tr ? 'Aylık' : 'Monthly'}</button>
+                            <button class="${mode === 'year' ? 'active' : ''}" onclick="app.setInsightsMode('year')">${tr ? 'Yıllık' : 'Yearly'}</button>
+                        </div>
                     </div>
                 </div>
                 <div class="ins-kpi-strip ins-kpi-compact">
@@ -644,14 +664,19 @@ class StatsMethods {
                         </div>
                         <span class="ins-sub">${tr ? `${year} yılı aylık izleme dağılımı` : `Monthly watch breakdown for ${year}`}</span>
                     </div>
-                    <div class="ins-step-nav">
-                        <button type="button" class="ins-step-btn" onclick="app.stepInsightsPeriod(-1)" title="${tr ? 'Önceki yıl' : 'Previous year'}">
-                            <i class="fas fa-chevron-left"></i>
+                    <div class="ins-head-right">
+                        <button type="button" class="ins-wrapped-btn" onclick="app.openWrappedModal(${year})" title="${tr ? `${year} Yıllık Özet Kartını Oluştur` : `Create ${year} Wrapped Card`}">
+                            <i class="fas fa-wand-magic-sparkles"></i> <span>${tr ? `${year} Kartı` : `${year} Card`}</span>
                         </button>
-                        <span class="ins-step-label">${year}</span>
-                        <button type="button" class="ins-step-btn" onclick="app.stepInsightsPeriod(1)" ${year >= nowYear ? 'disabled' : ''} title="${tr ? 'Sonraki yıl' : 'Next year'}">
-                            <i class="fas fa-chevron-right"></i>
-                        </button>
+                        <div class="ins-step-nav">
+                            <button type="button" class="ins-step-btn" onclick="app.stepInsightsPeriod(-1)" title="${tr ? 'Önceki yıl' : 'Previous year'}">
+                                <i class="fas fa-chevron-left"></i>
+                            </button>
+                            <span class="ins-step-label">${year}</span>
+                            <button type="button" class="ins-step-btn" onclick="app.stepInsightsPeriod(1)" ${year >= nowYear ? 'disabled' : ''} title="${tr ? 'Sonraki yıl' : 'Next year'}">
+                                <i class="fas fa-chevron-right"></i>
+                            </button>
+                        </div>
                     </div>
                 </div>
 

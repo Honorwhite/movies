@@ -11,6 +11,8 @@ class SyncMethods {
         let ignored = localStorage.getItem(prefix + 'ignored');
         let watchedEpisodes = localStorage.getItem(prefix + 'watchedEpisodes');
         let recentlyPlayed = localStorage.getItem(prefix + 'recentlyPlayed');
+        let userRatings = localStorage.getItem(prefix + 'userRatings');
+        let playbackProgress = localStorage.getItem(prefix + 'playbackProgress');
 
         // 2. Fallback to legacy local storage if empty
         if (!watched) {
@@ -31,6 +33,8 @@ class SyncMethods {
         this.state.ignored = ignored ? JSON.parse(ignored) : [];
         this.state.watchedEpisodes = watchedEpisodes ? JSON.parse(watchedEpisodes) : {};
         this.state.recentlyPlayed = recentlyPlayed ? JSON.parse(recentlyPlayed) : [];
+        this.state.userRatings = userRatings ? JSON.parse(userRatings) : {};
+        this.state.playbackProgress = playbackProgress ? JSON.parse(playbackProgress) : {};
 
         // Check and clean: if an item is in watchlist, it must not be in watched
         if (this.ensureListIntegrity()) {
@@ -40,6 +44,7 @@ class SyncMethods {
         this.renderStats();
         this.renderRecentlyPlayed();
         this.renderWatchlistSpotlightBanner();
+        this.renderPersonalRecommendations?.();
         this.refreshZeroRatings();
 
         // 3. Fetch from Cloud in background (Non-blocking)
@@ -47,6 +52,7 @@ class SyncMethods {
             this.renderStats();
             this.renderRecentlyPlayed();
             this.renderWatchlistSpotlightBanner();
+            this.renderPersonalRecommendations?.();
             if (this.state.currentView === 'watched') this.renderUserList('watched');
             if (this.state.currentView === 'watchlist') this.renderUserList('watchlist');
             this.refreshZeroRatings();
@@ -79,6 +85,14 @@ class SyncMethods {
                     if (cloudData.watchedEpisodes) {
                         this.state.watchedEpisodes = cloudData.watchedEpisodes;
                         localStorage.setItem(`ct_${this.state.user}_watchedEpisodes`, JSON.stringify(this.state.watchedEpisodes));
+                    }
+                    if (cloudData.userRatings && typeof cloudData.userRatings === 'object') {
+                        this.state.userRatings = { ...this.state.userRatings, ...cloudData.userRatings };
+                        localStorage.setItem(`ct_${this.state.user}_userRatings`, JSON.stringify(this.state.userRatings));
+                    }
+                    if (cloudData.playbackProgress && typeof cloudData.playbackProgress === 'object') {
+                        this.state.playbackProgress = { ...this.state.playbackProgress, ...cloudData.playbackProgress };
+                        localStorage.setItem(`ct_${this.state.user}_playbackProgress`, JSON.stringify(this.state.playbackProgress));
                     }
 
                     // Save back to local to prevent "empty list" on next load
@@ -122,6 +136,8 @@ class SyncMethods {
                         watchlist: this.state.watchlist,
                         ignored: this.state.ignored,
                         watchedEpisodes: this.state.watchedEpisodes || {},
+                        userRatings: this.state.userRatings || {},
+                        playbackProgress: this.state.playbackProgress || {},
                         settings: this.state.settings,
                         lastUpdated: Date.now()
                     }

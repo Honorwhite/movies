@@ -29,6 +29,7 @@
     <link rel="stylesheet" href="css/spotlight.css">
     <link rel="stylesheet" href="css/insights.css">
     <link rel="stylesheet" href="css/share.css">
+    <link rel="stylesheet" href="css/extras.css">
     <link rel="icon" type="image/png" href="/favicon-96x96.png?v=20260411" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20260411" />
     <link rel="shortcut icon" href="/favicon.ico?v=20260411" />
@@ -153,9 +154,30 @@
                 </div>
             </div>
 
-            <div class="section-header">
-                <h3 class="section-title" id="gridTitle" data-i18n="suggested">Önerilenler</h3>
+            <!-- Personalized Recommendations Shelf -->
+            <div id="personalRecsSection" class="personal-recs-section" style="display: none;">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title"><i class="fas fa-sparkles" style="color:var(--primary-light);margin-right:6px;"></i><span data-i18n="personalRecs">Sana Özel Öneriler</span></h3>
+                        <small id="personalRecsSub" class="recs-sub"></small>
+                    </div>
+                    <button type="button" class="recs-refresh-btn" onclick="app.renderPersonalRecommendations(true)" title="Önerileri yenile">
+                        <i class="fas fa-rotate"></i>
+                    </button>
+                </div>
+                <div id="personalRecsResults" class="movie-grid horizontal-scroll"
+                    style="display: flex; overflow-x: auto; gap: 0.9rem; padding-bottom: 0.75rem; flex-wrap: nowrap; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; align-items: flex-start;">
+                </div>
             </div>
+
+            <div class="section-header discover-grid-header">
+                <h3 class="section-title" id="gridTitle" data-i18n="suggested">Önerilenler</h3>
+                <button type="button" id="advFiltersToggle" class="adv-filters-toggle-btn" onclick="app.toggleAdvancedFilters()">
+                    <i class="fas fa-sliders"></i> <span>Gelişmiş Filtreler</span>
+                </button>
+            </div>
+
+            <div id="advFiltersPanel" class="adv-filters-panel" style="display: none;"></div>
 
             <div id="genreChips" class="genre-chips">
                 <!-- Genre chips if needed -->
@@ -181,8 +203,12 @@
                             <i class="fas fa-sort-alpha-down"></i> <span data-i18n="sortName">Ad</span>
                         </button>
                         <button class="sort-btn" onclick="app.sortList('watched', 'vote_average', 'watchedList')"
-                            title="Puana Göre">
+                            title="TMDB Puanına Göre">
                             <i class="fas fa-star"></i> <span data-i18n="sortScore">Puan</span>
+                        </button>
+                        <button class="sort-btn" onclick="app.sortList('watched', 'user_rating', 'watchedList')"
+                            title="Kendi Puanına Göre">
+                            <i class="fas fa-award"></i> <span data-i18n="sortMyScore">Benim Puanım</span>
                         </button>
                         <button class="sort-btn" onclick="app.sortList('watched', 'release_date', 'watchedList')"
                             title="Tarihe Göre">
@@ -507,6 +533,9 @@
                     </div>
                 </div>
                 <div class="watch-actions">
+                    <button id="watchTrailerBtn" class="action-btn-main trailer-btn" style="display: none;" onclick="app.openTrailerModal()">
+                        <i class="fas fa-film"></i> <span data-i18n="trailer">Fragman</span>
+                    </button>
                     <button id="watchFullscreenBtn" class="action-btn-main" onclick="app.togglePlayerFullscreen()">
                         <i class="fas fa-expand"></i> <span data-i18n="fullscreen">Tam Ekran</span>
                     </button>
@@ -529,6 +558,7 @@
                         aria-label="Tam ekrandan çık" title="Tam ekrandan çık">
                         <i class="fas fa-compress"></i>
                     </button>
+                    <div id="nextEpisodePrompt" class="next-ep-prompt" style="display: none;"></div>
                 </div>
 
                 <div class="watch-details" id="watchDetails"></div>
@@ -536,6 +566,12 @@
                 <div class="watch-sidebar">
                     <div class="sidebar-content">
                         <div class="player-controls-new">
+                            <div class="control-group edition-group" id="editionControl" style="display: none;">
+                                <label><i class="fas fa-film"></i> Sürüm / Cut</label>
+                                <div class="edition-chips" id="editionChips"></div>
+                                <small id="editionNote" class="edition-note" style="display: none;"></small>
+                            </div>
+
                             <div class="control-group">
                                 <label><i class="fas fa-server"></i> Kaynak</label>
                                 <div class="source-chips" id="sourceChips">
@@ -575,10 +611,16 @@
                         <div id="tvSelectorArea" class="tv-selector-area" style="display: none;">
                             <div class="selector-header">
                                 <h3><i class="fas fa-list"></i> Bölümler</h3>
-                                <select id="seasonSelect" class="season-dropdown"
-                                    onchange="app.handleSeasonChange(true)">
-                                    <!-- Populated by JS -->
-                                </select>
+                                <div class="season-header-controls">
+                                    <button type="button" id="toggleSeasonWatchedBtn" class="season-mark-btn" style="display: none;"
+                                        onclick="app.toggleSeasonWatched()">
+                                        <i class="fas fa-check-double"></i> <span>Sezonu İşaretle</span>
+                                    </button>
+                                    <select id="seasonSelect" class="season-dropdown"
+                                        onchange="app.handleSeasonChange(true)">
+                                        <!-- Populated by JS -->
+                                    </select>
+                                </div>
                             </div>
                             <div id="episodeGrid" class="episode-grid">
                                 <!-- Populated by JS -->
@@ -666,6 +708,69 @@
         </div>
     </div>
 
+    <!-- Official Trailer Modal -->
+    <div id="trailerModal" class="ct-modal-overlay" style="display: none;"
+        onclick="if(event.target === this) app.closeTrailerModal()">
+        <div class="ct-modal-card ct-trailer-card">
+            <div class="ct-modal-header">
+                <h3 id="trailerModalTitle"><i class="fas fa-film"></i> Resmi Fragman</h3>
+                <button type="button" class="modal-close-icon" onclick="app.closeTrailerModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div class="trailer-embed-wrap">
+                <iframe id="trailerIframe" src="" allowfullscreen
+                    allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- Person (Actor / Director) Filmography Modal -->
+    <div id="personModal" class="ct-modal-overlay" style="display: none;"
+        onclick="if(event.target === this) app.closePersonModal()">
+        <div class="ct-modal-card ct-person-card">
+            <button type="button" class="u-modal-close-btn" onclick="app.closePersonModal()" aria-label="Kapat">
+                <i class="fas fa-times"></i>
+            </button>
+            <div id="personModalContent" class="person-modal-body"></div>
+        </div>
+    </div>
+
+    <!-- Shareable Yearly Wrapped Card Modal -->
+    <div id="wrappedModal" class="ct-modal-overlay" style="display: none;"
+        onclick="if(event.target === this) app.closeWrappedModal()">
+        <div class="ct-modal-card ct-wrapped-card">
+            <div class="ct-modal-header">
+                <h3><i class="fas fa-wand-magic-sparkles"></i> CineTrack Wrapped</h3>
+                <div class="wrapped-header-tools">
+                    <select id="wrappedYearSelect" class="season-dropdown" onchange="app._wrappedYear = Number(this.value); app.renderWrappedCanvas(this.value)"></select>
+                    <button type="button" class="modal-close-icon" onclick="app.closeWrappedModal()"><i class="fas fa-times"></i></button>
+                </div>
+            </div>
+            <div class="wrapped-canvas-wrap">
+                <canvas id="wrappedCanvas" width="1080" height="1350"></canvas>
+            </div>
+            <div class="wrapped-modal-actions">
+                <button type="button" class="action-btn-main active" onclick="app.downloadWrappedCard()">
+                    <i class="fas fa-download"></i> <span>PNG İndir</span>
+                </button>
+                <button type="button" class="action-btn-main" onclick="app.shareWrappedCard()">
+                    <i class="fas fa-share-nodes"></i> <span>Paylaş</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Watch Date Edit Modal (for Stats Infographic) -->
+    <div id="dateEditModal" class="ct-modal-overlay" style="display: none;"
+        onclick="if(event.target === this) app.closeDateEditModal()">
+        <div class="ct-modal-card ct-date-card">
+            <div class="ct-modal-header">
+                <h3><i class="fas fa-calendar-day"></i> İzleme Tarihini Düzenle</h3>
+                <button type="button" class="modal-close-icon" onclick="app.closeDateEditModal()"><i class="fas fa-times"></i></button>
+            </div>
+            <div id="dateEditModalBody" class="date-edit-body"></div>
+        </div>
+    </div>
+
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
     <script src="universes-data.js"></script>
     <!-- Order matters: js/app.js must load last -->
@@ -686,6 +791,7 @@
     <script src="js/transfer.js"></script>
     <script src="js/reminders.js"></script>
     <script src="js/share.js"></script>
+    <script src="js/extras.js"></script>
     <script src="js/app.js"></script>
 </body>
 

@@ -80,6 +80,8 @@ class ViewsMethods {
         if (viewId === 'search') {
             this.renderWatchlistSpotlightBanner();
             this.renderRecentlyPlayed();
+            this.renderPersonalRecommendations?.();
+            this.renderAdvancedFiltersUI?.();
         }
         if (viewId === 'watched') {
             this.renderUserList('watched');
@@ -156,6 +158,26 @@ class ViewsMethods {
                 const wrapper = document.getElementById('videoWrapper');
                 if (wrapper?.classList.contains('pseudo-fullscreen')) {
                     this.exitPlayerFullscreen();
+                    return;
+                }
+                const trailerModal = document.getElementById('trailerModal');
+                if (trailerModal && trailerModal.style.display !== 'none') {
+                    this.closeTrailerModal?.();
+                    return;
+                }
+                const personModal = document.getElementById('personModal');
+                if (personModal && personModal.style.display !== 'none') {
+                    this.closePersonModal?.();
+                    return;
+                }
+                const wrappedModal = document.getElementById('wrappedModal');
+                if (wrappedModal && wrappedModal.style.display !== 'none') {
+                    this.closeWrappedModal?.();
+                    return;
+                }
+                const dateModal = document.getElementById('dateEditModal');
+                if (dateModal && dateModal.style.display !== 'none') {
+                    this.closeDateEditModal?.();
                     return;
                 }
                 const modal = document.getElementById('universeDetailModal');

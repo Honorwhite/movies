@@ -69,7 +69,10 @@ const TRANSLATIONS = {
         spotlightTypeMovie: 'Film',
         spotlightTypeTv: 'Dizi',
         fullscreen: 'Tam Ekran',
-        exitFullscreen: 'Tam Ekrandan Çık'
+        exitFullscreen: 'Tam Ekrandan Çık',
+        trailer: 'Fragman',
+        sortMyScore: 'Benim Puanım',
+        personalRecs: 'Sana Özel Öneriler'
     },
     en: {
         explore: 'Explore',
@@ -141,6 +144,9 @@ const TRANSLATIONS = {
         spotlightTypeMovie: 'Movie',
         spotlightTypeTv: 'TV Series',
         fullscreen: 'Fullscreen',
-        exitFullscreen: 'Exit Fullscreen'
+        exitFullscreen: 'Exit Fullscreen',
+        trailer: 'Trailer',
+        sortMyScore: 'My Rating',
+        personalRecs: 'Recommended For You'
     }
 };

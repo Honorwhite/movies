@@ -86,6 +86,145 @@ class EpisodesMethods {
 
         this.saveWatchedEpisodes();
         this.renderStats();
+        this.updateSeasonWatchedButton?.();
+        this.updateWatchPersonalPanel?.();
+    }
+
+    // Mark a single episode watched programmatically (e.g. auto-mark at >=90% / ended)
+    markEpisodeWatchedAuto(showId, season, episode) {
+        if (this.isEpisodeWatched(showId, season, episode)) return false;
+        if (!this.state.watchedEpisodes) this.state.watchedEpisodes = {};
+        if (!this.state.watchedEpisodes[showId]) {
+            this.state.watchedEpisodes[showId] = { episodes: [], lastWatched: null };
+        }
+        const showRecord = this.state.watchedEpisodes[showId];
+        if (!Array.isArray(showRecord.episodes)) showRecord.episodes = [];
+        const epKey = `${season}_${episode}`;
+        showRecord.episodes.push(epKey);
+        if (!showRecord.times) showRecord.times = {};
+        showRecord.times[epKey] = Date.now();
+        showRecord.lastWatched = { season: Number(season), episode: Number(episode), timestamp: Date.now() };
+
+        this.saveWatchedEpisodes();
+        this.renderStats();
+
+        // Update DOM row if visible
+        if (this.state.currentView === 'watch' && Number(this.state.player.id) === Number(showId) && Number(this.state.player.season) === Number(season)) {
+            document.querySelectorAll('#episodeGrid .ep-row').forEach(row => {
+                const epNum = Number(row.querySelector('.ep-num')?.textContent?.trim());
+                if (epNum === Number(episode)) {
+                    row.classList.add('is-watched');
+                    const checkBtn = row.querySelector('.ep-watched-check');
+                    if (checkBtn) {
+                        checkBtn.classList.add('watched');
+                        const icon = checkBtn.querySelector('i');
+                        if (icon) icon.className = 'fas fa-check-circle';
+                    }
+                    const epBtn = row.querySelector('.ep-btn');
+                    if (epBtn && !epBtn.querySelector('.ep-watched-tag')) {
+                        const tag = document.createElement('span');
+                        tag.className = 'ep-watched-tag';
+                        tag.innerHTML = '<i class="fas fa-check"></i>';
+                        epBtn.appendChild(tag);
+                    }
+                }
+            });
+            this.updateSeasonWatchedButton?.();
+            this.updateWatchPersonalPanel?.();
+        }
+        return true;
+    }
+
+    // 1-click toggle for all episodes in the currently displayed season (preserving existing dates)
+    toggleSeasonWatched() {
+        const showId = this.state.player?.id;
+        const season = Number(this.state.player?.season);
+        const epCount = Number(this.state.player?.currentSeasonEpisodeCount || 0);
+        if (!showId || !season || !epCount) return;
+
+        if (!this.state.watchedEpisodes) this.state.watchedEpisodes = {};
+        if (!this.state.watchedEpisodes[showId]) {
+            this.state.watchedEpisodes[showId] = { episodes: [], times: {}, lastWatched: null };
+        }
+        const rec = this.state.watchedEpisodes[showId];
+        if (!Array.isArray(rec.episodes)) rec.episodes = [];
+        if (!rec.times || typeof rec.times !== 'object') rec.times = {};
+
+        const seasonKeys = Array.from({ length: epCount }, (_, i) => `${season}_${i + 1}`);
+        const allWatched = seasonKeys.every(k => rec.episodes.includes(k));
+        const tr = this.state.settings.language === 'tr';
+
+        if (allWatched) {
+            rec.episodes = rec.episodes.filter(k => !seasonKeys.includes(k));
+            seasonKeys.forEach(k => { delete rec.times[k]; });
+            rec.lastWatched = this.computeLastWatchedEpisode(rec.episodes);
+            this.showToast(tr ? `Sezon ${season} işaretleri kaldırıldı` : `Season ${season} unmarked`);
+        } else {
+            const now = Date.now();
+            seasonKeys.forEach(k => {
+                if (!rec.episodes.includes(k)) {
+                    rec.episodes.push(k);
+                    if (!rec.times[k]) rec.times[k] = now;
+                }
+            });
+            rec.lastWatched = this.computeLastWatchedEpisode(rec.episodes);
+            this.showToast(tr ? `Sezon ${season} (${epCount} bölüm) izlendi işaretlendi` : `Season ${season} (${epCount} eps) marked watched`);
+        }
+
+        this.saveWatchedEpisodes();
+        this.renderStats();
+
+        // Sync episode rows in DOM
+        document.querySelectorAll('#episodeGrid .ep-row').forEach(row => {
+            const epNum = row.querySelector('.ep-num')?.textContent?.trim();
+            const isWatched = rec.episodes.includes(`${season}_${epNum}`);
+            row.classList.toggle('is-watched', isWatched);
+            const checkBtn = row.querySelector('.ep-watched-check');
+            if (checkBtn) {
+                checkBtn.classList.toggle('watched', isWatched);
+                const icon = checkBtn.querySelector('i');
+                if (icon) icon.className = isWatched ? 'fas fa-check-circle' : 'fas fa-check';
+            }
+            const epBtn = row.querySelector('.ep-btn');
+            if (epBtn) {
+                let tag = epBtn.querySelector('.ep-watched-tag');
+                if (isWatched && !tag) {
+                    tag = document.createElement('span');
+                    tag.className = 'ep-watched-tag';
+                    tag.innerHTML = '<i class="fas fa-check"></i>';
+                    epBtn.appendChild(tag);
+                } else if (!isWatched && tag) {
+                    tag.remove();
+                }
+            }
+        });
+
+        this.updateSeasonWatchedButton?.();
+        this.updateWatchPersonalPanel?.();
+    }
+
+    updateSeasonWatchedButton() {
+        const btn = document.getElementById('toggleSeasonWatchedBtn');
+        if (!btn) return;
+        const showId = this.state.player?.id;
+        const season = Number(this.state.player?.season);
+        const epCount = Number(this.state.player?.currentSeasonEpisodeCount || 0);
+        if (!showId || !season || !epCount) {
+            btn.style.display = 'none';
+            return;
+        }
+        btn.style.display = 'inline-flex';
+        const rec = this.state.watchedEpisodes?.[showId];
+        const eps = Array.isArray(rec?.episodes) ? rec.episodes : [];
+        const allWatched = Array.from({ length: epCount }, (_, i) => `${season}_${i + 1}`).every(k => eps.includes(k));
+        const tr = this.state.settings.language === 'tr';
+        btn.classList.toggle('active', allWatched);
+        btn.innerHTML = allWatched
+            ? `<i class="fas fa-check-double"></i> <span>${tr ? 'Sezon İzlendi' : 'Season Watched'}</span>`
+            : `<i class="fas fa-check-double"></i> <span>${tr ? 'Sezonu İşaretle' : 'Mark Season'}</span>`;
+        btn.title = allWatched
+            ? (tr ? 'Bu sezonun tüm işaretlerini kaldır' : 'Unmark all episodes in this season')
+            : (tr ? 'Bu sezonun tüm bölümlerini tek tıkla işaretle' : 'Mark all episodes in this season as watched');
     }
 
     saveWatchedEpisodes() {
@@ -154,15 +293,44 @@ class EpisodesMethods {
         }
 
         if (!this.state.watchedEpisodes) this.state.watchedEpisodes = {};
+        const existing = this.state.watchedEpisodes[showId];
+        const existingEps = Array.isArray(existing?.episodes) ? existing.episodes : [];
+        const existingSet = new Set(existingEps);
+        const existingTimes = (existing && existing.times && typeof existing.times === 'object') ? existing.times : {};
+
+        // Preserve any episodes the user already ticked even if TMDB lags behind
+        const mergedEpisodes = [...watchedEps];
+        existingEps.forEach(ep => {
+            if (!mergedEpisodes.includes(ep)) mergedEpisodes.push(ep);
+        });
+
+        // Preserve individual watch dates for already-watched episodes;
+        // only stamp newly marked episodes with the current/target timestamp.
+        const targetTs = dated ? (at || Date.now()) : null;
+        const mergedTimes = {};
+        mergedEpisodes.forEach(ep => {
+            if (existingTimes[ep]) {
+                mergedTimes[ep] = existingTimes[ep];
+            } else if (existingSet.has(ep)) {
+                if (existing?.datedAt) mergedTimes[ep] = existing.datedAt;
+            } else if (targetTs) {
+                mergedTimes[ep] = targetTs;
+            }
+        });
+
+        const hasExistingHistory = existingEps.length > 0;
+        const computedLast = this.computeLastWatchedEpisode(mergedEpisodes);
+
         this.state.watchedEpisodes[showId] = {
-            episodes: watchedEps,
-            lastWatched: {
+            episodes: mergedEpisodes,
+            times: mergedTimes,
+            lastWatched: computedLast || {
                 season: lastSeasonNum,
                 episode: lastEpNum,
                 timestamp: Date.now()
             },
             markedAt: Date.now(),
-            datedAt: dated ? (at || Date.now()) : null
+            datedAt: hasExistingHistory ? (existing?.datedAt || null) : targetTs
         };
 
         if (save) this.saveWatchedEpisodes();
@@ -174,7 +342,7 @@ class EpisodesMethods {
                 const epBtn = row.querySelector('.ep-btn');
                 const epNum = epBtn?.querySelector('.ep-num')?.textContent?.trim();
                 const season = this.state.player.season;
-                const isEpWatched = watchedEps.includes(`${season}_${epNum}`);
+                const isEpWatched = mergedEpisodes.includes(`${season}_${epNum}`);
 
                 row.classList.toggle('is-watched', isEpWatched);
                 if (checkBtn) {
