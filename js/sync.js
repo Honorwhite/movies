@@ -197,7 +197,13 @@ class SyncMethods {
         }
     }
 
-    async syncWithCloud() {
+    syncWithCloud() {
+        if (!this.state.user || !sb) return;
+        clearTimeout(this._syncTimer);
+        this._syncTimer = setTimeout(() => this.flushCloudSync(), 1500);
+    }
+
+    async flushCloudSync() {
         if (!this.state.user || !sb) return;
 
         try {
