@@ -1,18 +1,61 @@
 // Login, sign-up and account (Supabase Auth)
 // These methods are attached to CineTrack in js/app.js.
 class AuthMethods {
+    readCachedSupabaseSession() {
+        try {
+            const key = Object.keys(localStorage).find(k => /^sb-[a-z0-9]+-auth-token$/.test(k));
+            if (!key) return null;
+            const parsed = JSON.parse(localStorage.getItem(key) || 'null');
+            if (parsed && parsed.user && parsed.user.id) return parsed;
+        } catch (_) {}
+        return null;
+    }
+
     async checkAuth() {
         // Clean up the old login system: it cached plain-text passwords here
-        localStorage.removeItem('ct_users');
-        localStorage.removeItem('ct_active_user');
+        try {
+            localStorage.removeItem('ct_users');
+            localStorage.removeItem('ct_active_user');
+        } catch (_) {}
 
-        const { data } = await sb.auth.getSession();
-        const session = data && data.session;
-        if (session) {
-            this.setSessionUser(session);
-            this.updateProfileUI();
-        } else {
-            this.showLogin();
+        const fallbackToCached = () => {
+            const cached = this.readCachedSupabaseSession();
+            if (cached) {
+                this.setSessionUser(cached);
+                this.updateProfileUI();
+                const tr = this.state.settings.language === 'tr';
+                setTimeout(() => this.showToast?.(
+                    tr ? 'Bulut yanıt vermiyor — yerel verilerle açıldı' : 'Cloud unreachable — opened with local data',
+                    'fa-cloud-arrow-down'
+                ), 500);
+                return true;
+            }
+            return false;
+        };
+
+        if (!sb) {
+            if (!fallbackToCached()) this.showLogin();
+            return;
+        }
+
+        try {
+            // Prevent Supabase token-refresh timeouts/locks from freezing the loading screen
+            const res = await Promise.race([
+                sb.auth.getSession(),
+                new Promise(resolve => setTimeout(() => resolve({ data: { session: null }, timedOut: true }), 4000))
+            ]);
+            const session = res && res.data && res.data.session;
+            if (session) {
+                this.setSessionUser(session);
+                this.updateProfileUI();
+            } else if (res && res.timedOut) {
+                if (!fallbackToCached()) this.showLogin();
+            } else {
+                this.showLogin();
+            }
+        } catch (e) {
+            console.error('Auth check failed:', e);
+            if (!fallbackToCached()) this.showLogin();
         }
     }
 

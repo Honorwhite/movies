@@ -74,7 +74,8 @@ class SpotlightMethods {
         if (activeItem.tagline && activeItem.tagline.trim().length > 0) {
             briefDescription = `"${activeItem.tagline.trim()}"`;
         } else if (activeItem.overview) {
-            const firstSentence = activeItem.overview.split(/(?<=[.!?])\s+/)[0] || activeItem.overview;
+            const match = activeItem.overview.match(/^[^.!?]+[.!?]/);
+            const firstSentence = match ? match[0] : activeItem.overview;
             briefDescription = firstSentence.length > 140 ? firstSentence.slice(0, 137) + '...' : firstSentence;
         }
 

@@ -1,40 +1,115 @@
 // Loading lists from the browser and Supabase, saving them back
 // These methods are attached to CineTrack in js/app.js.
 class SyncMethods {
+    safeJsonParse(raw, fallback) {
+        if (!raw) return fallback;
+        try {
+            const parsed = JSON.parse(raw);
+            return parsed == null ? fallback : parsed;
+        } catch (_) {
+            return fallback;
+        }
+    }
+
+    safeStorageSet(key, value) {
+        try {
+            localStorage.setItem(key, typeof value === 'string' ? value : JSON.stringify(value));
+            return true;
+        } catch (e) {
+            console.warn('localStorage write failed (quota/private mode):', key, e);
+            return false;
+        }
+    }
+
+    // Strip bloated TMDB fields (credits, videos, full season episode arrays, etc.)
+    // so large libraries (600+ items) fit easily within mobile Safari's 5MB localStorage limit
+    compactItemForStorage(item) {
+        if (!item || typeof item !== 'object') return item;
+        const out = {
+            id: item.id,
+            media_type: item.media_type
+        };
+        const keep = [
+            'title', 'original_title', 'name', 'original_name',
+            'poster_path', 'backdrop_path', 'logo_path',
+            'release_date', 'first_air_date',
+            'vote_average', 'vote_count',
+            'runtime', 'episode_run_time', 'episode_runtimes', '_runtimesAt',
+            'number_of_seasons', 'number_of_episodes', 'status', 'in_production',
+            'genre_ids', 'imdb_id', 'original_language', 'tagline', 'watched_at'
+        ];
+        keep.forEach(k => {
+            if (item[k] !== undefined && item[k] !== null && item[k] !== '') out[k] = item[k];
+        });
+        if (item.overview) {
+            out.overview = item.overview.length > 420 ? item.overview.slice(0, 417) + '...' : item.overview;
+        }
+        if (Array.isArray(item.genres) && item.genres.length) {
+            out.genres = item.genres.map(g => (typeof g === 'object' ? { id: g.id, name: g.name } : g));
+        }
+        if (Array.isArray(item.seasons) && item.seasons.length) {
+            out.seasons = item.seasons.map(s => ({
+                season_number: s.season_number,
+                episode_count: s.episode_count,
+                air_date: s.air_date || null
+            }));
+        }
+        if (item.last_episode_to_air && typeof item.last_episode_to_air === 'object') {
+            const ep = item.last_episode_to_air;
+            out.last_episode_to_air = {
+                season_number: ep.season_number,
+                episode_number: ep.episode_number,
+                air_date: ep.air_date || null,
+                runtime: ep.runtime || null
+            };
+        }
+        if (item.next_episode_to_air && typeof item.next_episode_to_air === 'object') {
+            const ep = item.next_episode_to_air;
+            out.next_episode_to_air = {
+                season_number: ep.season_number,
+                episode_number: ep.episode_number,
+                air_date: ep.air_date || null,
+                runtime: ep.runtime || null
+            };
+        }
+        return out;
+    }
+
     async loadMovieData() {
         const prefix = `ct_${this.state.user}_`;
         const legacyPrefix = `user_${this.state.user}_`;
 
-        // 1. Try new local storage
-        let watched = localStorage.getItem(prefix + 'watched');
-        let watchlist = localStorage.getItem(prefix + 'watchlist');
-        let ignored = localStorage.getItem(prefix + 'ignored');
-        let watchedEpisodes = localStorage.getItem(prefix + 'watchedEpisodes');
-        let recentlyPlayed = localStorage.getItem(prefix + 'recentlyPlayed');
-        let userRatings = localStorage.getItem(prefix + 'userRatings');
-        let playbackProgress = localStorage.getItem(prefix + 'playbackProgress');
+        let watched = null, watchlist = null, ignored = null, watchedEpisodes = null, recentlyPlayed = null, userRatings = null, playbackProgress = null;
+        try {
+            watched = localStorage.getItem(prefix + 'watched');
+            watchlist = localStorage.getItem(prefix + 'watchlist');
+            ignored = localStorage.getItem(prefix + 'ignored');
+            watchedEpisodes = localStorage.getItem(prefix + 'watchedEpisodes');
+            recentlyPlayed = localStorage.getItem(prefix + 'recentlyPlayed');
+            userRatings = localStorage.getItem(prefix + 'userRatings');
+            playbackProgress = localStorage.getItem(prefix + 'playbackProgress');
 
-        // 2. Fallback to legacy local storage if empty
-        if (!watched) {
-            watched = localStorage.getItem(legacyPrefix + 'watched_list');
-            if (watched) localStorage.setItem(prefix + 'watched', watched);
-        }
-        if (!watchlist) {
-            watchlist = localStorage.getItem(legacyPrefix + 'watchlist_list');
-            if (watchlist) localStorage.setItem(prefix + 'watchlist', watchlist);
-        }
-        if (!ignored) {
-            ignored = localStorage.getItem(legacyPrefix + 'ignored_list');
-            if (ignored) localStorage.setItem(prefix + 'ignored', ignored);
-        }
+            if (!watched) {
+                watched = localStorage.getItem(legacyPrefix + 'watched_list');
+                if (watched) this.safeStorageSet(prefix + 'watched', watched);
+            }
+            if (!watchlist) {
+                watchlist = localStorage.getItem(legacyPrefix + 'watchlist_list');
+                if (watchlist) this.safeStorageSet(prefix + 'watchlist', watchlist);
+            }
+            if (!ignored) {
+                ignored = localStorage.getItem(legacyPrefix + 'ignored_list');
+                if (ignored) this.safeStorageSet(prefix + 'ignored', ignored);
+            }
+        } catch (_) {}
 
-        this.state.watched = watched ? JSON.parse(watched) : [];
-        this.state.watchlist = watchlist ? JSON.parse(watchlist) : [];
-        this.state.ignored = ignored ? JSON.parse(ignored) : [];
-        this.state.watchedEpisodes = watchedEpisodes ? JSON.parse(watchedEpisodes) : {};
-        this.state.recentlyPlayed = recentlyPlayed ? JSON.parse(recentlyPlayed) : [];
-        this.state.userRatings = userRatings ? JSON.parse(userRatings) : {};
-        this.state.playbackProgress = playbackProgress ? JSON.parse(playbackProgress) : {};
+        this.state.watched = this.safeJsonParse(watched, []);
+        this.state.watchlist = this.safeJsonParse(watchlist, []);
+        this.state.ignored = this.safeJsonParse(ignored, []);
+        this.state.watchedEpisodes = this.safeJsonParse(watchedEpisodes, {});
+        this.state.recentlyPlayed = this.safeJsonParse(recentlyPlayed, []);
+        this.state.userRatings = this.safeJsonParse(userRatings, {});
+        this.state.playbackProgress = this.safeJsonParse(playbackProgress, {});
 
         // Check and clean: if an item is in watchlist, it must not be in watched
         if (this.ensureListIntegrity()) {
@@ -62,7 +137,7 @@ class SyncMethods {
     }
 
     async fetchFromCloud() {
-        if (!this.state.user) return;
+        if (!this.state.user || !sb) return;
 
         try {
             const { data, error } = await sb
@@ -75,30 +150,30 @@ class SyncMethods {
                 if (data.length > 0) {
                     const cloudData = data[0].content;
 
-                    this.state.watched = cloudData.watched || [];
-                    this.state.watchlist = cloudData.watchlist || [];
-                    this.state.ignored = cloudData.ignored || [];
+                    this.state.watched = (cloudData.watched || []).map(i => this.compactItemForStorage(i));
+                    this.state.watchlist = (cloudData.watchlist || []).map(i => this.compactItemForStorage(i));
+                    this.state.ignored = (cloudData.ignored || []).map(i => this.compactItemForStorage(i));
 
                     // Check and clean: if an item is in watchlist, it must not be in watched
                     const cleaned = this.ensureListIntegrity();
 
                     if (cloudData.watchedEpisodes) {
                         this.state.watchedEpisodes = cloudData.watchedEpisodes;
-                        localStorage.setItem(`ct_${this.state.user}_watchedEpisodes`, JSON.stringify(this.state.watchedEpisodes));
+                        this.safeStorageSet(`ct_${this.state.user}_watchedEpisodes`, this.state.watchedEpisodes);
                     }
                     if (cloudData.userRatings && typeof cloudData.userRatings === 'object') {
                         this.state.userRatings = { ...this.state.userRatings, ...cloudData.userRatings };
-                        localStorage.setItem(`ct_${this.state.user}_userRatings`, JSON.stringify(this.state.userRatings));
+                        this.safeStorageSet(`ct_${this.state.user}_userRatings`, this.state.userRatings);
                     }
                     if (cloudData.playbackProgress && typeof cloudData.playbackProgress === 'object') {
                         this.state.playbackProgress = { ...this.state.playbackProgress, ...cloudData.playbackProgress };
-                        localStorage.setItem(`ct_${this.state.user}_playbackProgress`, JSON.stringify(this.state.playbackProgress));
+                        this.safeStorageSet(`ct_${this.state.user}_playbackProgress`, this.state.playbackProgress);
                     }
 
-                    // Save back to local to prevent "empty list" on next load
-                    localStorage.setItem(`ct_${this.state.user}_watched`, JSON.stringify(this.state.watched));
-                    localStorage.setItem(`ct_${this.state.user}_watchlist`, JSON.stringify(this.state.watchlist));
-                    localStorage.setItem(`ct_${this.state.user}_ignored`, JSON.stringify(this.state.ignored));
+                    // Save compact lists back to local storage
+                    this.safeStorageSet(`ct_${this.state.user}_watched`, this.state.watched);
+                    this.safeStorageSet(`ct_${this.state.user}_watchlist`, this.state.watchlist);
+                    this.safeStorageSet(`ct_${this.state.user}_ignored`, this.state.ignored);
 
                     if (cleaned) {
                         this.syncWithCloud();
@@ -106,10 +181,10 @@ class SyncMethods {
 
                     if (cloudData.settings) {
                         this.state.settings = { ...this.state.settings, ...cloudData.settings };
-                        localStorage.setItem('ct_compact_mode', this.state.settings.compactMode);
-                        localStorage.setItem('ct_lang', this.state.settings.language);
-                        localStorage.setItem('ct_auto_tr_sub', this.state.settings.autoTurkishSub);
-                        localStorage.setItem('ct_auto_source', this.state.settings.autoSource === true);
+                        this.safeStorageSet('ct_compact_mode', String(this.state.settings.compactMode));
+                        this.safeStorageSet('ct_lang', String(this.state.settings.language));
+                        this.safeStorageSet('ct_auto_tr_sub', String(this.state.settings.autoTurkishSub));
+                        this.safeStorageSet('ct_auto_source', String(this.state.settings.autoSource === true));
                         this.applySettings();
                         this.updateProfileUI();
                     }
@@ -123,18 +198,22 @@ class SyncMethods {
     }
 
     async syncWithCloud() {
-        if (!this.state.user) return;
+        if (!this.state.user || !sb) return;
 
         try {
+            const compactWatched = (this.state.watched || []).map(i => this.compactItemForStorage(i));
+            const compactWatchlist = (this.state.watchlist || []).map(i => this.compactItemForStorage(i));
+            const compactIgnored = (this.state.ignored || []).map(i => this.compactItemForStorage(i));
+
             const { error } = await sb
                 .from('movie_tracker')
                 .upsert({
                     id: this.cloudRowId(),
                     owner: this.state.uid,
                     content: {
-                        watched: this.state.watched,
-                        watchlist: this.state.watchlist,
-                        ignored: this.state.ignored,
+                        watched: compactWatched,
+                        watchlist: compactWatchlist,
+                        ignored: compactIgnored,
                         watchedEpisodes: this.state.watchedEpisodes || {},
                         userRatings: this.state.userRatings || {},
                         playbackProgress: this.state.playbackProgress || {},

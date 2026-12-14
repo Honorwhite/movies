@@ -11,7 +11,9 @@ const CONFIG = {
 };
 
 const MIN_PASSWORD_LENGTH = 4;
-const sb = window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY);
+const sb = (window.supabase && typeof window.supabase.createClient === 'function')
+    ? window.supabase.createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_KEY)
+    : null;
 
 const CATALOGS = [
     { id: 'imdb_top', tr: 'IMDB Top', en: 'IMDB Top', icon: 'fa-star', type: 'movie', endpoint: 'discover/movie?sort_by=vote_average.desc&vote_count.gte=10000' },

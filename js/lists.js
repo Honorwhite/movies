@@ -205,9 +205,12 @@ class ListsMethods {
     }
 
     saveMovieData() {
-        localStorage.setItem(`ct_${this.state.user}_watched`, JSON.stringify(this.state.watched));
-        localStorage.setItem(`ct_${this.state.user}_watchlist`, JSON.stringify(this.state.watchlist));
-        localStorage.setItem(`ct_${this.state.user}_ignored`, JSON.stringify(this.state.ignored));
+        if (!this.state.user) return;
+        const compact = list => (list || []).map(i => (this.compactItemForStorage ? this.compactItemForStorage(i) : i));
+        const save = (k, v) => (this.safeStorageSet ? this.safeStorageSet(k, v) : localStorage.setItem(k, JSON.stringify(v)));
+        save(`ct_${this.state.user}_watched`, compact(this.state.watched));
+        save(`ct_${this.state.user}_watchlist`, compact(this.state.watchlist));
+        save(`ct_${this.state.user}_ignored`, compact(this.state.ignored));
         this.syncWithCloud();
     }
 

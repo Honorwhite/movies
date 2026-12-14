@@ -229,7 +229,11 @@ class EpisodesMethods {
 
     saveWatchedEpisodes() {
         if (!this.state.user) return;
-        localStorage.setItem(`ct_${this.state.user}_watchedEpisodes`, JSON.stringify(this.state.watchedEpisodes));
+        if (this.safeStorageSet) {
+            this.safeStorageSet(`ct_${this.state.user}_watchedEpisodes`, this.state.watchedEpisodes);
+        } else {
+            try { localStorage.setItem(`ct_${this.state.user}_watchedEpisodes`, JSON.stringify(this.state.watchedEpisodes)); } catch (_) {}
+        }
         this.syncWithCloud();
     }
 
