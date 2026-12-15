@@ -443,7 +443,10 @@ class DiscoverMethods {
         const lang = this.state.settings.language;
 
         movies.forEach(movie => {
-            if (!movie.poster_path || this.isInList('ignored', movie.id)) return;
+            if (!movie.poster_path) return;
+            const isIgnored = this.isInList('ignored', movie.id);
+            const isSearchGrid = containerId === 'searchResults' && this.state.isSearching;
+            if (isIgnored && !isSearchGrid) return;
 
             const isAdded = this.isInList('watched', movie.id) || this.isInList('watchlist', movie.id);
 
@@ -465,7 +468,7 @@ class DiscoverMethods {
             if (containerId === 'searchResults') {
                 const tr_watched = lang === 'tr' ? 'İzledim' : 'Watched';
                 const tr_watchlist = lang === 'tr' ? 'Sırada' : 'Watchlist';
-                const tr_hide = lang === 'tr' ? 'Gizle' : 'Hide';
+                const tr_hide = isIgnored ? (lang === 'tr' ? 'Öner' : 'Unhide') : (lang === 'tr' ? 'Gizle' : 'Hide');
 
                 footerHtml = `
                     <button class="action-btn-flat ${this.isInList('watched', movie.id) ? 'active' : ''}" onclick="event.stopPropagation(); app.toggleList('watched', ${movie.id}, '${mType}')" title="${tr_watched}">
@@ -474,8 +477,8 @@ class DiscoverMethods {
                     <button class="action-btn-flat ${this.isInList('watchlist', movie.id) ? 'active' : ''}" onclick="event.stopPropagation(); app.toggleList('watchlist', ${movie.id}, '${mType}')" title="${tr_watchlist}">
                         <i class="fas fa-bookmark"></i> <span>${tr_watchlist}</span>
                     </button>
-                    <button class="action-btn-flat" onclick="event.stopPropagation(); app.toggleList('ignored', ${movie.id}, '${mType}')" title="${tr_hide}">
-                        <i class="fas fa-eye-slash"></i> <span>${tr_hide}</span>
+                    <button class="action-btn-flat ${isIgnored ? 'active' : ''}" onclick="event.stopPropagation(); app.toggleList('ignored', ${movie.id}, '${mType}')" title="${tr_hide}">
+                        <i class="fas ${isIgnored ? 'fa-eye' : 'fa-eye-slash'}"></i> <span>${tr_hide}</span>
                     </button>
                 `;
             } else if (containerId === 'watchlist') {

@@ -681,7 +681,7 @@ class GamesMethods {
             const normalized = raw
                 .filter(g => this.isCleanGameEntry(g))
                 .map(g => this.normalizeGame(g))
-                .filter(g => g && g.cover_id && !this.isGameInList('ignoredGames', g.id));
+                .filter(g => g && g.cover_id);
             this.state.gameSearch = normalized;
             this.renderGameGrid(normalized, 'gameDiscoverResults', true);
             const titleEl = document.getElementById('gameGridTitle');
@@ -799,11 +799,13 @@ class GamesMethods {
             if (listKey === 'playedGames') copy.played_at = Date.now();
             list.push(copy);
 
-            // Mutual exclusion between playedGames and backlogGames
+            // Mutual exclusion between playedGames and backlogGames (and un-ignore if explicitly added)
             if (listKey === 'playedGames') {
                 this.state.backlogGames = (this.state.backlogGames || []).filter(g => Number(g.id) !== numId);
+                this.state.ignoredGames = (this.state.ignoredGames || []).filter(g => Number(g.id) !== numId);
             } else if (listKey === 'backlogGames') {
                 this.state.playedGames = (this.state.playedGames || []).filter(g => Number(g.id) !== numId);
+                this.state.ignoredGames = (this.state.ignoredGames || []).filter(g => Number(g.id) !== numId);
             }
         }
 
@@ -815,21 +817,25 @@ class GamesMethods {
 
         // Update or immediately remove matching cards in DOM
         document.querySelectorAll(`.game-card[data-game-id="${numId}"]`).forEach(card => {
-            if (inIgnored) {
-                card.remove();
-                return;
-            }
             const inDiscoverRecs = !!card.closest('#gameDiscoverResults') && !this.state.isGameSearching;
             const inPersonalRecs = !!card.closest('#gamePersonalRecsResults');
-            if ((inPlayed || inBacklog) && (inDiscoverRecs || inPersonalRecs)) {
+            if ((inIgnored || inPlayed || inBacklog) && (inDiscoverRecs || inPersonalRecs)) {
                 card.remove();
                 return;
             }
             card.classList.toggle('is-added', inPlayed || inBacklog);
             const pBtn = card.querySelector('[data-game-action="playedGames"]');
             const bBtn = card.querySelector('[data-game-action="backlogGames"]');
+            const iBtn = card.querySelector('[data-game-action="ignoredGames"]');
             if (pBtn) pBtn.classList.toggle('active', inPlayed);
             if (bBtn) bBtn.classList.toggle('active', inBacklog);
+            if (iBtn) {
+                iBtn.classList.toggle('active', inIgnored);
+                const icon = iBtn.querySelector('i');
+                const label = iBtn.querySelector('span');
+                if (icon) icon.className = inIgnored ? 'fas fa-eye' : 'fas fa-eye-slash';
+                if (label) label.textContent = inIgnored ? (tr ? 'Öner' : 'Unhide') : (tr ? 'Gizle' : 'Hide');
+            }
         });
 
         // If removing cards thinned out the Recommended Games feed, top it up automatically
@@ -853,6 +859,13 @@ class GamesMethods {
             this.showToast(tr ? 'Oynadıklarım listesine eklendi' : 'Added to Played games', 'fa-trophy');
         } else if (listKey === 'backlogGames' && this.isGameInList('backlogGames', numId)) {
             this.showToast(tr ? 'Oynanacaklar listesine eklendi' : 'Added to Backlog', 'fa-bookmark');
+        } else if (listKey === 'ignoredGames') {
+            this.showToast(
+                inIgnored
+                    ? (tr ? 'Önerilerden gizlendi (aramada görünür)' : 'Hidden from recommendations (still searchable)')
+                    : (tr ? 'Önerilere tekrar açıldı' : 'Shown in recommendations again'),
+                inIgnored ? 'fa-eye-slash' : 'fa-eye'
+            );
         }
     }
 
@@ -874,7 +887,11 @@ class GamesMethods {
         const fragment = document.createDocumentFragment();
 
         (games || []).forEach(game => {
-            if (!game || !game.cover_id || this.isGameInList('ignoredGames', game.id)) return;
+            if (!game || !game.cover_id) return;
+            const inIgnored = this.isGameInList('ignoredGames', game.id);
+            const isSearchGrid = containerId === 'gameDiscoverResults' && this.state.isGameSearching;
+            // Hidden games only disappear from recommendations/discover — still visible when explicitly searched
+            if (inIgnored && !isSearchGrid) return;
             const inPlayed = this.isGameInList('playedGames', game.id);
             const inBacklog = this.isGameInList('backlogGames', game.id);
             const isAdded = inPlayed || inBacklog;
@@ -905,8 +922,9 @@ class GamesMethods {
                         onclick="event.stopPropagation(); app.toggleGameList('backlogGames', ${game.id})" title="${tr ? 'Oynanacak' : 'Backlog'}">
                         <i class="fas fa-bookmark"></i> <span>${tr ? 'Oynanacak' : 'Backlog'}</span>
                     </button>
-                    <button class="action-btn-flat" onclick="event.stopPropagation(); app.toggleGameList('ignoredGames', ${game.id})" title="${tr ? 'Gizle' : 'Hide'}">
-                        <i class="fas fa-eye-slash"></i> <span>${tr ? 'Gizle' : 'Hide'}</span>
+                    <button class="action-btn-flat ${inIgnored ? 'active' : ''}" data-game-action="ignoredGames"
+                        onclick="event.stopPropagation(); app.toggleGameList('ignoredGames', ${game.id})" title="${inIgnored ? (tr ? 'Önerilere geri aç' : 'Unhide') : (tr ? 'Önerilerden gizle' : 'Hide')}">
+                        <i class="fas ${inIgnored ? 'fa-eye' : 'fa-eye-slash'}"></i> <span>${inIgnored ? (tr ? 'Öner' : 'Unhide') : (tr ? 'Gizle' : 'Hide')}</span>
                     </button>`;
             } else if (containerId === 'backlogGamesList') {
                 footerHtml = `

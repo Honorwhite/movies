@@ -53,13 +53,14 @@ class ListsMethods {
 
             // Mutual exclusion: son tıklanan seçeneği al, diğerini kaldır
             if (listType === 'watched') {
-                // Added to watched -> remove from watchlist if present
+                // Added to watched -> remove from watchlist and ignored if present
                 const wIdx = this.state.watchlist.findIndex(item => Number(item.id) === numId || item.id == id);
                 if (wIdx > -1) {
                     this.state.watchlist.splice(wIdx, 1);
                 }
+                this.state.ignored = (this.state.ignored || []).filter(item => Number(item.id) !== numId && item.id != id);
             } else if (listType === 'watchlist') {
-                // Added to watchlist -> remove from watched if present
+                // Added to watchlist -> remove from watched and ignored if present
                 const wIdx = this.state.watched.findIndex(item => Number(item.id) === numId || item.id == id);
                 if (wIdx > -1) {
                     const removedItem = this.state.watched[wIdx];
@@ -69,6 +70,7 @@ class ListsMethods {
                         this.unmarkAllEpisodesWatched(id);
                     }
                 }
+                this.state.ignored = (this.state.ignored || []).filter(item => Number(item.id) !== numId && item.id != id);
             }
         }
 
@@ -76,9 +78,12 @@ class ListsMethods {
         this.loadEpisodeRuntimes();
 
         // Update all matching cards across the DOM
+        const tr = this.state.settings.language === 'tr';
+        const isIgnoredNow = this.isInList('ignored', id);
         const cards = document.querySelectorAll(`.movie-card[data-id="${id}"]`);
         cards.forEach(card => {
-            if (listType === 'ignored' && this.isInList('ignored', id)) {
+            const isSearchCard = !!card.closest('#searchResults') && this.state.isSearching;
+            if (listType === 'ignored' && isIgnoredNow && !isSearchCard) {
                 card.classList.add('fade-out');
                 setTimeout(() => card.remove(), 300);
                 return;
@@ -88,9 +93,17 @@ class ListsMethods {
 
             const watchedBtn = card.querySelector(`[onclick*="watched"]`);
             const watchlistBtn = card.querySelector(`[onclick*="watchlist"]`);
+            const ignoreBtn = card.querySelector(`[onclick*="ignored"]`);
 
             if (watchedBtn) watchedBtn.classList.toggle('active', this.isInList('watched', id));
             if (watchlistBtn) watchlistBtn.classList.toggle('active', this.isInList('watchlist', id));
+            if (ignoreBtn) {
+                ignoreBtn.classList.toggle('active', isIgnoredNow);
+                const icon = ignoreBtn.querySelector('i');
+                const label = ignoreBtn.querySelector('span');
+                if (icon) icon.className = isIgnoredNow ? 'fas fa-eye' : 'fas fa-eye-slash';
+                if (label) label.textContent = isIgnoredNow ? (tr ? 'Öner' : 'Unhide') : (tr ? 'Gizle' : 'Hide');
+            }
         });
 
         if (this.state.currentView === 'watched') this.renderUserList('watched');
