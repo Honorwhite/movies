@@ -25,7 +25,7 @@ class ViewsMethods {
         const isSameView = this.state.currentView === viewId && document.getElementById(viewId + 'View').classList.contains('active');
 
         // If it's the same view and no content change to track, return
-        if (isSameView && !metadata.movieId) return;
+        if (isSameView && !metadata.movieId && !metadata.gameId) return;
 
         // Cleanup player if leaving watch view
         if (this.state.currentView === 'watch' && viewId !== 'watch') {
@@ -41,7 +41,7 @@ class ViewsMethods {
 
         // Update previousView only if switching FROM a main view TO a different view
         // This ensures that when we are in 'watch' view, previousView stays as 'search' or 'watched'
-        const mainViews = ['search', 'watched', 'watchlist', 'stats', 'collections', 'profile'];
+        const mainViews = ['search', 'watched', 'watchlist', 'stats', 'collections', 'profile', 'games', 'gamesPlayed', 'gamesBacklog'];
         if (viewId !== this.state.currentView && mainViews.includes(this.state.currentView)) {
             this.state.previousView = this.state.currentView;
         }
@@ -71,7 +71,9 @@ class ViewsMethods {
 
         // Push state to history
         if (pushState) {
-            const hash = metadata.movieId ? `#watch/${metadata.movieId}` : `#${viewId}`;
+            const hash = metadata.movieId
+                ? `#watch/${metadata.movieId}`
+                : (metadata.gameId ? `#game/${metadata.gameId}` : `#${viewId}`);
             history.pushState({ view: viewId, ...metadata }, '', hash);
         }
 
@@ -82,6 +84,9 @@ class ViewsMethods {
             this.renderRecentlyPlayed();
             this.renderPersonalRecommendations?.();
             this.renderAdvancedFiltersUI?.();
+            if (!this.state.trending.length && !this.state.isLoading) {
+                this.fetchTrending();
+            }
         }
         if (viewId === 'watched') {
             this.renderUserList('watched');
@@ -96,6 +101,15 @@ class ViewsMethods {
         }
         if (viewId === 'stats') {
             this.renderStats();
+        }
+        if (viewId === 'games') {
+            this.initGamesIfNeeded?.();
+        }
+        if (viewId === 'gamesPlayed') {
+            this.renderGameUserList?.('playedGames');
+        }
+        if (viewId === 'gamesBacklog') {
+            this.renderGameUserList?.('backlogGames');
         }
 
         if (this.state.settings.tvMode && this.keyboardManager) {
@@ -145,11 +159,13 @@ class ViewsMethods {
             if (e.state && e.state.view) {
                 if (e.state.view === 'watch' && e.state.movieId) {
                     this.playMovie(e.state.movieId, e.state.mediaType || 'movie', false);
+                } else if (e.state.view === 'gameDetail' && e.state.gameId) {
+                    this.openGameDetail?.(e.state.gameId, false);
                 } else {
                     this.switchView(e.state.view, false);
                 }
             } else {
-                this.switchView('search', false);
+                this.switchView(this.state.appMode === 'games' ? 'games' : 'search', false);
             }
         });
 

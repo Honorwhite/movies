@@ -30,6 +30,7 @@
     <link rel="stylesheet" href="css/insights.css?v=20261214">
     <link rel="stylesheet" href="css/share.css?v=20261214">
     <link rel="stylesheet" href="css/extras.css?v=20261214">
+    <link rel="stylesheet" href="css/games.css?v=20261214">
     <link rel="icon" type="image/png" href="/favicon-96x96.png?v=20260411" sizes="96x96" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20260411" />
     <link rel="shortcut icon" href="/favicon.ico?v=20260411" />
@@ -80,12 +81,12 @@
 
     <!-- Mobile Top Bar (Clean Native App Header) -->
     <header class="mobile-top-bar">
-        <div class="mobile-brand" onclick="app.switchView('search')">
-            <span class="brand-badge-icon"><i class="fas fa-play"></i></span>
-            <span class="brand-title-text">CineTrack</span>
+        <div class="mobile-brand" onclick="app.goHome()">
+            <span class="brand-badge-icon"><i id="mobileBrandIcon" class="fas fa-play"></i></span>
+            <span id="mobileBrandTitle" class="brand-title-text">CineTrack</span>
         </div>
         <div class="mobile-top-actions">
-            <button class="mobile-top-btn" onclick="app.switchView('stats')" data-view="stats" aria-label="İstatistikler" title="İstatistikler">
+            <button class="mobile-top-btn" data-mode="movies" onclick="app.switchView('stats')" data-view="stats" aria-label="İstatistikler" title="İstatistikler">
                 <i class="fas fa-chart-column"></i>
             </button>
             <button class="mobile-top-btn" onclick="app.switchView('profile')" data-view="profile" aria-label="Profil" title="Profil">
@@ -96,26 +97,40 @@
 
     <!-- Navigation -->
     <nav class="glass-nav">
-        <div class="logo" onclick="app.switchView('search')">
-            <span class="brand-badge-icon"><i class="fas fa-play"></i></span>
-            <span>CineTrack</span>
+        <div class="logo" onclick="app.goHome()">
+            <span class="brand-badge-icon"><i id="navBrandIcon" class="fas fa-play"></i></span>
+            <span id="navBrandTitle">CineTrack</span>
         </div>
         <div class="nav-links">
-            <button class="nav-btn active" onclick="app.switchView('search')" data-view="search" title="Keşfet">
+            <!-- Movies Mode Tabs -->
+            <button class="nav-btn active" data-mode="movies" onclick="app.switchView('search')" data-view="search" title="Keşfet">
                 <i class="fas fa-compass"></i> <span data-i18n="explore">Keşfet</span>
             </button>
-            <button class="nav-btn" onclick="app.switchView('watched')" data-view="watched" title="İzlediklerim">
+            <button class="nav-btn" data-mode="movies" onclick="app.switchView('watched')" data-view="watched" title="İzlediklerim">
                 <i class="fas fa-check-circle"></i> <span data-i18n="watched">İzlediklerim</span>
             </button>
-            <button class="nav-btn" onclick="app.switchView('watchlist')" data-view="watchlist" title="İzlenecekler">
+            <button class="nav-btn" data-mode="movies" onclick="app.switchView('watchlist')" data-view="watchlist" title="İzlenecekler">
                 <i class="fas fa-bookmark"></i> <span data-i18n="watchlist">İzlenecekler</span>
             </button>
-            <button class="nav-btn" onclick="app.switchView('stats')" data-view="stats" title="İstatistikler">
+            <button class="nav-btn" data-mode="movies" onclick="app.switchView('stats')" data-view="stats" title="İstatistikler">
                 <i class="fas fa-chart-column"></i> <span data-i18n="statsTab">İstatistikler</span>
             </button>
-            <button class="nav-btn" onclick="app.switchView('collections')" data-view="collections" title="Koleksiyonlar">
+            <button class="nav-btn" data-mode="movies" onclick="app.switchView('collections')" data-view="collections" title="Koleksiyonlar">
                 <i class="fas fa-layer-group"></i> <span data-i18n="collections">Koleksiyonlar</span>
             </button>
+
+            <!-- Games Mode Tabs -->
+            <button class="nav-btn" data-mode="games" onclick="app.switchView('games')" data-view="games" title="Oyun Keşfet">
+                <i class="fas fa-compass"></i> <span data-i18n="explore">Keşfet</span>
+            </button>
+            <button class="nav-btn" data-mode="games" onclick="app.switchView('gamesPlayed')" data-view="gamesPlayed" title="Oynadıklarım">
+                <i class="fas fa-trophy"></i> <span data-i18n="gamesPlayed">Oynadıklarım</span>
+            </button>
+            <button class="nav-btn" data-mode="games" onclick="app.switchView('gamesBacklog')" data-view="gamesBacklog" title="Oynanacaklar">
+                <i class="fas fa-bookmark"></i> <span data-i18n="gamesBacklog">Oynanacaklar</span>
+            </button>
+
+            <!-- Shared Profile Tab -->
             <button class="nav-btn" onclick="app.switchView('profile')" data-view="profile" title="Profil">
                 <i class="fas fa-user-circle"></i> <span id="navProfileName">Profil</span>
             </button>
@@ -325,6 +340,24 @@
                 <!-- App Settings -->
                 <h4 class="settings-section-title" data-i18n="appOptions">Uygulama Seçenekleri</h4>
                 <div class="settings-list">
+                    <div class="settings-item app-mode-switch-item">
+                        <div class="s-text">
+                            <i class="fas fa-gamepad" style="color: #10b981;"></i>
+                            <div>
+                                <span data-i18n="appModeTitle">Platform Modu (Film & Oyun)</span>
+                                <small data-i18n="appModeDesc">Aynı hesapla Filmler ve Oyunlar arasında geçiş yap</small>
+                            </div>
+                        </div>
+                        <div class="app-mode-pills">
+                            <button type="button" id="modeBtnMovies" class="app-mode-pill active" onclick="app.setAppMode('movies')">
+                                <i class="fas fa-film"></i> <span data-i18n="modeMovies">Filmler</span>
+                            </button>
+                            <button type="button" id="modeBtnGames" class="app-mode-pill" onclick="app.setAppMode('games')">
+                                <i class="fas fa-gamepad"></i> <span data-i18n="modeGames">Oyunlar</span>
+                            </button>
+                        </div>
+                    </div>
+
                     <div class="settings-item" onclick="document.getElementById('compactToggle').click()">
                         <div class="s-text">
                             <i class="fas fa-magic"></i>
@@ -640,6 +673,148 @@
                 </div>
             </div>
         </section>
+
+        <!-- ==================== GAMES MODE VIEWS (IGDB) ==================== -->
+
+        <!-- Games Discover View -->
+        <section id="gamesView" class="view">
+            <div class="search-container">
+                <div class="search-wrapper">
+                    <i class="fas fa-search search-icon"></i>
+                    <input type="text" id="gameSearchInput" class="search-input" placeholder="Oyun arayın..."
+                        data-i18n-placeholder="gameSearchPlaceholder">
+                    <i id="clearGameSearch" class="fas fa-times clear-icon" style="display: none;"></i>
+                </div>
+            </div>
+
+            <!-- Backlog Random Spotlight Hero Banner -->
+            <div id="gameSpotlightBannerSection" class="watchlist-spotlight-section" style="display: none;"></div>
+
+            <!-- Personal Game Recommendations Shelf -->
+            <div id="gamePersonalRecsSection" class="personal-recs-section" style="display: none;">
+                <div class="section-header">
+                    <div>
+                        <h3 class="section-title"><i class="fas fa-sparkles" style="color:#34d399;margin-right:6px;"></i><span data-i18n="gamePersonalRecs">Sana Özel Oyun Önerileri</span></h3>
+                        <small id="gamePersonalRecsSub" class="recs-sub"></small>
+                    </div>
+                    <button type="button" class="recs-refresh-btn" onclick="app.renderPersonalGameRecommendations(true)" title="Önerileri yenile">
+                        <i class="fas fa-rotate"></i>
+                    </button>
+                </div>
+                <div id="gamePersonalRecsResults" class="movie-grid horizontal-scroll"
+                    style="display: flex; overflow-x: auto; gap: 0.9rem; padding-bottom: 0.75rem; flex-wrap: nowrap; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; align-items: flex-start;">
+                </div>
+            </div>
+
+            <div class="section-header discover-grid-header">
+                <h3 class="section-title" id="gameGridTitle" data-i18n="gameSuggested">Önerilen Oyunlar</h3>
+                <button type="button" id="gameAdvFiltersToggle" class="adv-filters-toggle-btn" onclick="app.toggleGameAdvancedFilters()">
+                    <i class="fas fa-sliders"></i> <span>Gelişmiş Filtreler</span>
+                </button>
+            </div>
+
+            <div id="gameAdvFiltersPanel" class="adv-filters-panel" style="display: none;"></div>
+
+            <div id="gameCatalogChips" class="genre-chips"></div>
+
+            <div id="gameProxyNotice" class="game-proxy-notice" style="display: none;"></div>
+
+            <div id="gameDiscoverResults" class="movie-grid"></div>
+
+            <div id="gameLoadMoreTrigger" style="height: 20px;"></div>
+        </section>
+
+        <!-- Games Played View (Oynadıklarım) -->
+        <section id="gamesPlayedView" class="view">
+            <div class="section-header">
+                <div class="header-main">
+                    <h2 class="section-title" data-i18n="gamesPlayedTitle">Oynadığım Oyunlar</h2>
+                </div>
+                <div class="header-actions">
+                    <div class="sort-controls">
+                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'name')" title="A-Z Sırala">
+                            <i class="fas fa-sort-alpha-down"></i> <span data-i18n="sortName">Ad</span>
+                        </button>
+                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'rating')" title="IGDB Puanına Göre">
+                            <i class="fas fa-star"></i> <span data-i18n="sortScore">Puan</span>
+                        </button>
+                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'user_rating')" title="Kendi Puanına Göre">
+                            <i class="fas fa-award"></i> <span data-i18n="sortMyScore">Benim Puanım</span>
+                        </button>
+                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'release_date')" title="Tarihe Göre">
+                            <i class="fas fa-calendar-alt"></i> <span data-i18n="sortDate">Tarih</span>
+                        </button>
+                    </div>
+                    <div class="search-wrapper list-search">
+                        <i class="fas fa-search search-icon"></i>
+                        <input type="text" id="playedGamesSearch" class="search-input" placeholder="Oyun listende ara..."
+                            oninput="app.filterGameList('playedGames', this.value)">
+                    </div>
+                </div>
+            </div>
+            <div id="playedGamesStats" class="stats-grid"></div>
+            <div id="playedGamesGenreFilter" class="genre-chips list-genre-filter"></div>
+            <div id="playedGamesList" class="movie-grid"></div>
+        </section>
+
+        <!-- Games Backlog View (Oynanacaklar) -->
+        <section id="gamesBacklogView" class="view">
+            <div class="section-header">
+                <h2 class="section-title" data-i18n="gamesBacklogTitle">Oynanacaklar Listesi</h2>
+                <div class="header-actions">
+                    <div class="sort-controls">
+                        <button class="sort-btn" onclick="app.sortGameList('backlogGames', 'name')" title="A-Z Sırala">
+                            <i class="fas fa-sort-alpha-down"></i> <span data-i18n="sortName">Ad</span>
+                        </button>
+                        <button class="sort-btn" onclick="app.sortGameList('backlogGames', 'rating')" title="IGDB Puanına Göre">
+                            <i class="fas fa-star"></i> <span data-i18n="sortScore">Puan</span>
+                        </button>
+                        <button class="sort-btn" onclick="app.sortGameList('backlogGames', 'release_date')" title="Tarihe Göre">
+                            <i class="fas fa-calendar-alt"></i> <span data-i18n="sortDate">Tarih</span>
+                        </button>
+                    </div>
+                    <div class="search-wrapper list-search">
+                        <i class="fas fa-search search-icon"></i>
+                        <input type="text" id="backlogGamesSearch" class="search-input" placeholder="Oyun listende ara..."
+                            oninput="app.filterGameList('backlogGames', this.value)">
+                    </div>
+                </div>
+            </div>
+            <div id="backlogGamesStats" class="stats-grid"></div>
+            <div id="backlogGamesGenreFilter" class="genre-chips list-genre-filter"></div>
+            <div id="backlogGamesList" class="movie-grid"></div>
+        </section>
+
+        <!-- Game Detail View (Mirror of Watch View for Games) -->
+        <section id="gameDetailView" class="view">
+            <div class="watch-header">
+                <div class="watch-header-left">
+                    <button class="back-btn" onclick="app.goBackFromGame()">
+                        <i class="fas fa-arrow-left"></i> <span data-i18n="back">Geri Dön</span>
+                    </button>
+                    <div class="watch-title-area">
+                        <h2 id="gameDetailTitle">Oyun Adı</h2>
+                        <div id="gameDetailMeta" class="watch-meta"></div>
+                    </div>
+                </div>
+                <div class="watch-actions">
+                    <button id="gameDetailTrailerBtn" class="action-btn-main trailer-btn" style="display: none;" onclick="app.openGameTrailerModal()">
+                        <i class="fas fa-film"></i> <span data-i18n="trailer">Fragman</span>
+                    </button>
+                    <button id="gameTogglePlayedBtn" class="action-btn-main" onclick="app.handleGameDetailAction('playedGames')">
+                        <i class="fas fa-trophy"></i> <span data-i18n="playedBtn">Oynadım</span>
+                    </button>
+                    <button id="gameToggleBacklogBtn" class="action-btn-main" onclick="app.handleGameDetailAction('backlogGames')">
+                        <i class="fas fa-bookmark"></i> <span data-i18n="backlogBtn">Oynanacak</span>
+                    </button>
+                </div>
+            </div>
+
+            <div class="game-detail-container">
+                <div class="game-media-stage" id="gameMediaStage"></div>
+                <div class="watch-details" id="gameDetailsBody"></div>
+            </div>
+        </section>
     </main>
 
     <!-- Legal & DMCA Modal -->
@@ -799,6 +974,7 @@
     <script src="js/reminders.js?v=20261214"></script>
     <script src="js/share.js?v=20261214"></script>
     <script src="js/extras.js?v=20261214"></script>
+    <script src="js/games.js?v=20261214"></script>
     <script src="js/app.js?v=20261214"></script>
 </body>
 

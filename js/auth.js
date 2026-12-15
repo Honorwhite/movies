@@ -239,7 +239,12 @@ class AuthMethods {
         document.getElementById('authOverlay').style.display = 'none';
         this.updateProfileUI();
         await this.loadMovieData();
-        this.fetchTrending();
+        if (this.state.appMode === 'games') {
+            this.switchView('games', false);
+            this.initGamesIfNeeded?.();
+        } else {
+            this.fetchTrending();
+        }
 
         if (this.state.settings.tvMode && this.keyboardManager) {
             this.keyboardManager.focusedIndex = -1;

@@ -3,3 +3,7 @@
 # Database backups contain user data and passwords: never commit them
 *backup*.sql
 *.dump
+
+# Local API secrets (IGDB client secret, etc.)
+.env
+.env.local

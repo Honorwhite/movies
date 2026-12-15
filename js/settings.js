@@ -57,6 +57,18 @@ class SettingsMethods {
         if (this.state.currentView === 'watched') this.renderUserList('watched');
         if (this.state.currentView === 'watchlist') this.renderUserList('watchlist');
         if (this.state.currentView === 'search') this.renderWatchlistSpotlightBanner();
+        if (this.state.currentView === 'games') {
+            this.renderGameCatalogs?.();
+            this.renderGameAdvancedFiltersUI?.();
+            this.renderGameSpotlightBanner?.();
+            this.renderPersonalGameRecommendations?.(false);
+        }
+        if (this.state.currentView === 'gamesPlayed') this.renderGameUserList?.('playedGames');
+        if (this.state.currentView === 'gamesBacklog') this.renderGameUserList?.('backlogGames');
+        if (this.state.currentView === 'gameDetail' && this.state.currentGameData) {
+            this.renderGameDetailsBody?.(this.state.currentGameData);
+            this.updateGameDetailActionsUI?.();
+        }
 
         // Update Search placeholder specifically
         const searchInput = document.getElementById('movieSearch');

@@ -61,7 +61,42 @@ class CineTrack {
             universeFilter: 'all',
             universeSearchQuery: '',
             activeUniverseModalId: null,
-            activeModalTag: 'all'
+            activeModalTag: 'all',
+
+            // Games Mode (IGDB v4, same user account)
+            appMode: (function () {
+                try { return localStorage.getItem('ct_app_mode') === 'games' ? 'games' : 'movies'; }
+                catch (_) { return 'movies'; }
+            })(),
+            playedGames: [],
+            backlogGames: [],
+            ignoredGames: [],
+            gameRatings: {},
+            gameDiscover: [],
+            gameSearch: [],
+            gamePage: 0,
+            isGameSearching: false,
+            isGameLoading: false,
+            currentGameCatalog: null,
+            gameFilters: {
+                open: false,
+                platform: '',
+                genre: '',
+                decade: '',
+                minRating: '',
+                sortBy: 'total_rating_count desc'
+            },
+            gameListFilters: {
+                playedGames: { genre: 'all', query: '' },
+                backlogGames: { genre: 'all', query: '' }
+            },
+            gameSortStates: {
+                playedGames: { field: '', direction: 'desc' },
+                backlogGames: { field: '', direction: 'desc' }
+            },
+            gameSpotlightPicks: [],
+            gameSpotlightIndex: 0,
+            currentGameData: null
         };
 
         this.init();
@@ -85,6 +120,7 @@ class CineTrack {
             try { localStorage.removeItem('ct_synced_universe_items'); } catch (_) {}
             this.checkDisclaimerState();
             this.applySettings();
+            this.applyAppMode?.();
             this.setupEventListeners();
             await this.checkAuth();
             this.initInfiniteScroll();
@@ -99,7 +135,14 @@ class CineTrack {
             this.syncCuratedUniverses();
             if (this.state.user) {
                 this.loadMovieData();
-                this.fetchTrending();
+                if (this.state.appMode === 'games') {
+                    this.switchView('games', false);
+                    this.initGamesIfNeeded?.();
+                } else {
+                    this.fetchTrending();
+                }
+            } else if (this.state.appMode === 'games') {
+                this.switchView('games', false);
             }
         } catch (e) {
             console.error('CineTrack init error:', e);
@@ -128,6 +171,7 @@ class CineTrack {
     typeof RemindersMethods !== 'undefined' && RemindersMethods,
     typeof ShareMethods !== 'undefined' && ShareMethods,
     typeof ExtrasMethods !== 'undefined' && ExtrasMethods,
+    typeof GamesMethods !== 'undefined' && GamesMethods,
 ].filter(Boolean).forEach(mixin => {
     Object.getOwnPropertyNames(mixin.prototype).forEach(name => {
         if (name === 'constructor') return;

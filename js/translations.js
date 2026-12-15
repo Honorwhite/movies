@@ -72,7 +72,20 @@ const TRANSLATIONS = {
         exitFullscreen: 'Tam Ekrandan Çık',
         trailer: 'Fragman',
         sortMyScore: 'Benim Puanım',
-        personalRecs: 'Sana Özel Öneriler'
+        personalRecs: 'Sana Özel Öneriler',
+        gamesPlayed: 'Oynadıklarım',
+        gamesBacklog: 'Oynanacaklar',
+        appModeTitle: 'Platform Modu (Film & Oyun)',
+        appModeDesc: 'Aynı hesapla Filmler ve Oyunlar arasında geçiş yap',
+        modeMovies: 'Filmler',
+        modeGames: 'Oyunlar',
+        gameSearchPlaceholder: 'Oyun arayın...',
+        gamePersonalRecs: 'Sana Özel Oyun Önerileri',
+        gameSuggested: 'Önerilen Oyunlar',
+        gamesPlayedTitle: 'Oynadığım Oyunlar',
+        gamesBacklogTitle: 'Oynanacaklar Listesi',
+        playedBtn: 'Oynadım',
+        backlogBtn: 'Oynanacak'
     },
     en: {
         explore: 'Explore',
@@ -147,6 +160,19 @@ const TRANSLATIONS = {
         exitFullscreen: 'Exit Fullscreen',
         trailer: 'Trailer',
         sortMyScore: 'My Rating',
-        personalRecs: 'Recommended For You'
+        personalRecs: 'Recommended For You',
+        gamesPlayed: 'Played',
+        gamesBacklog: 'Backlog',
+        appModeTitle: 'Platform Mode (Movies & Games)',
+        appModeDesc: 'Switch between Movies and Games with the same account',
+        modeMovies: 'Movies',
+        modeGames: 'Games',
+        gameSearchPlaceholder: 'Search games...',
+        gamePersonalRecs: 'Recommended Games For You',
+        gameSuggested: 'Recommended Games',
+        gamesPlayedTitle: 'Played Games',
+        gamesBacklogTitle: 'Game Backlog',
+        playedBtn: 'Played',
+        backlogBtn: 'Backlog'
     }
 };

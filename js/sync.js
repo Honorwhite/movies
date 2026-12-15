@@ -80,6 +80,7 @@ class SyncMethods {
         const legacyPrefix = `user_${this.state.user}_`;
 
         let watched = null, watchlist = null, ignored = null, watchedEpisodes = null, recentlyPlayed = null, userRatings = null, playbackProgress = null;
+        let playedGames = null, backlogGames = null, ignoredGames = null, gameRatings = null;
         try {
             watched = localStorage.getItem(prefix + 'watched');
             watchlist = localStorage.getItem(prefix + 'watchlist');
@@ -88,6 +89,10 @@ class SyncMethods {
             recentlyPlayed = localStorage.getItem(prefix + 'recentlyPlayed');
             userRatings = localStorage.getItem(prefix + 'userRatings');
             playbackProgress = localStorage.getItem(prefix + 'playbackProgress');
+            playedGames = localStorage.getItem(prefix + 'playedGames');
+            backlogGames = localStorage.getItem(prefix + 'backlogGames');
+            ignoredGames = localStorage.getItem(prefix + 'ignoredGames');
+            gameRatings = localStorage.getItem(prefix + 'gameRatings');
 
             if (!watched) {
                 watched = localStorage.getItem(legacyPrefix + 'watched_list');
@@ -110,6 +115,10 @@ class SyncMethods {
         this.state.recentlyPlayed = this.safeJsonParse(recentlyPlayed, []);
         this.state.userRatings = this.safeJsonParse(userRatings, {});
         this.state.playbackProgress = this.safeJsonParse(playbackProgress, {});
+        this.state.playedGames = this.safeJsonParse(playedGames, []);
+        this.state.backlogGames = this.safeJsonParse(backlogGames, []);
+        this.state.ignoredGames = this.safeJsonParse(ignoredGames, []);
+        this.state.gameRatings = this.safeJsonParse(gameRatings, {});
 
         // Check and clean: if an item is in watchlist, it must not be in watched
         if (this.ensureListIntegrity()) {
@@ -120,6 +129,10 @@ class SyncMethods {
         this.renderRecentlyPlayed();
         this.renderWatchlistSpotlightBanner();
         this.renderPersonalRecommendations?.();
+        this.renderGameSpotlightBanner?.();
+        if (this.state.currentView === 'games') this.renderPersonalGameRecommendations?.(false);
+        if (this.state.currentView === 'gamesPlayed') this.renderGameUserList?.('playedGames');
+        if (this.state.currentView === 'gamesBacklog') this.renderGameUserList?.('backlogGames');
         this.refreshZeroRatings();
 
         // 3. Fetch from Cloud in background (Non-blocking)
@@ -128,8 +141,12 @@ class SyncMethods {
             this.renderRecentlyPlayed();
             this.renderWatchlistSpotlightBanner();
             this.renderPersonalRecommendations?.();
+            this.renderGameSpotlightBanner?.();
             if (this.state.currentView === 'watched') this.renderUserList('watched');
             if (this.state.currentView === 'watchlist') this.renderUserList('watchlist');
+            if (this.state.currentView === 'games') this.renderPersonalGameRecommendations?.(false);
+            if (this.state.currentView === 'gamesPlayed') this.renderGameUserList?.('playedGames');
+            if (this.state.currentView === 'gamesBacklog') this.renderGameUserList?.('backlogGames');
             this.refreshZeroRatings();
             this.loadEpisodeRuntimes();
             this.checkNewEpisodes();
@@ -168,6 +185,25 @@ class SyncMethods {
                     if (cloudData.playbackProgress && typeof cloudData.playbackProgress === 'object') {
                         this.state.playbackProgress = { ...this.state.playbackProgress, ...cloudData.playbackProgress };
                         this.safeStorageSet(`ct_${this.state.user}_playbackProgress`, this.state.playbackProgress);
+                    }
+
+                    // Games Mode lists (same Supabase account row)
+                    const compactGame = g => (this.compactGameForStorage ? this.compactGameForStorage(g) : g);
+                    if (Array.isArray(cloudData.playedGames)) {
+                        this.state.playedGames = cloudData.playedGames.map(compactGame);
+                        this.safeStorageSet(`ct_${this.state.user}_playedGames`, this.state.playedGames);
+                    }
+                    if (Array.isArray(cloudData.backlogGames)) {
+                        this.state.backlogGames = cloudData.backlogGames.map(compactGame);
+                        this.safeStorageSet(`ct_${this.state.user}_backlogGames`, this.state.backlogGames);
+                    }
+                    if (Array.isArray(cloudData.ignoredGames)) {
+                        this.state.ignoredGames = cloudData.ignoredGames.map(compactGame);
+                        this.safeStorageSet(`ct_${this.state.user}_ignoredGames`, this.state.ignoredGames);
+                    }
+                    if (cloudData.gameRatings && typeof cloudData.gameRatings === 'object') {
+                        this.state.gameRatings = { ...this.state.gameRatings, ...cloudData.gameRatings };
+                        this.safeStorageSet(`ct_${this.state.user}_gameRatings`, this.state.gameRatings);
                     }
 
                     // Save compact lists back to local storage
@@ -210,6 +246,10 @@ class SyncMethods {
             const compactWatched = (this.state.watched || []).map(i => this.compactItemForStorage(i));
             const compactWatchlist = (this.state.watchlist || []).map(i => this.compactItemForStorage(i));
             const compactIgnored = (this.state.ignored || []).map(i => this.compactItemForStorage(i));
+            const compactGame = g => (this.compactGameForStorage ? this.compactGameForStorage(g) : g);
+            const compactPlayedGames = (this.state.playedGames || []).map(compactGame);
+            const compactBacklogGames = (this.state.backlogGames || []).map(compactGame);
+            const compactIgnoredGames = (this.state.ignoredGames || []).map(compactGame);
 
             const { error } = await sb
                 .from('movie_tracker')
@@ -223,6 +263,10 @@ class SyncMethods {
                         watchedEpisodes: this.state.watchedEpisodes || {},
                         userRatings: this.state.userRatings || {},
                         playbackProgress: this.state.playbackProgress || {},
+                        playedGames: compactPlayedGames,
+                        backlogGames: compactBacklogGames,
+                        ignoredGames: compactIgnoredGames,
+                        gameRatings: this.state.gameRatings || {},
                         settings: this.state.settings,
                         lastUpdated: Date.now()
                     }
