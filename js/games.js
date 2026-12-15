@@ -664,21 +664,36 @@ class GamesMethods {
 
         this.saveGameData();
 
-        // Update matching cards in DOM
+        const inPlayed = this.isGameInList('playedGames', numId);
+        const inBacklog = this.isGameInList('backlogGames', numId);
+        const inIgnored = this.isGameInList('ignoredGames', numId);
+
+        // Update or immediately remove matching cards in DOM
         document.querySelectorAll(`.game-card[data-game-id="${numId}"]`).forEach(card => {
-            if (listKey === 'ignoredGames' && this.isGameInList('ignoredGames', numId)) {
-                card.classList.add('fade-out');
-                setTimeout(() => card.remove(), 260);
+            if (inIgnored) {
+                card.remove();
                 return;
             }
-            const inPlayed = this.isGameInList('playedGames', numId);
-            const inBacklog = this.isGameInList('backlogGames', numId);
+            const inDiscoverRecs = !!card.closest('#gameDiscoverResults') && !this.state.isGameSearching;
+            const inPersonalRecs = !!card.closest('#gamePersonalRecsResults');
+            if ((inPlayed || inBacklog) && (inDiscoverRecs || inPersonalRecs)) {
+                card.remove();
+                return;
+            }
             card.classList.toggle('is-added', inPlayed || inBacklog);
             const pBtn = card.querySelector('[data-game-action="playedGames"]');
             const bBtn = card.querySelector('[data-game-action="backlogGames"]');
             if (pBtn) pBtn.classList.toggle('active', inPlayed);
             if (bBtn) bBtn.classList.toggle('active', inBacklog);
         });
+
+        // If removing cards thinned out the Recommended Games feed, top it up automatically
+        if (this.state.currentView === 'games' && !this.state.isGameSearching && !this.state.isGameLoading) {
+            const discoverGrid = document.getElementById('gameDiscoverResults');
+            if (discoverGrid && discoverGrid.children.length < 12) {
+                this.fetchDiscoverGames(true);
+            }
+        }
 
         if (this.state.currentView === 'gamesPlayed') this.renderGameUserList('playedGames');
         if (this.state.currentView === 'gamesBacklog') this.renderGameUserList('backlogGames');
