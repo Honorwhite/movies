@@ -85,7 +85,8 @@ const TRANSLATIONS = {
         gamesPlayedTitle: 'Oynadığım Oyunlar',
         gamesBacklogTitle: 'Oynanacaklar Listesi',
         playedBtn: 'Oynadım',
-        backlogBtn: 'Oynanacak'
+        backlogBtn: 'Oynanacak',
+        shuffleGames: 'Karıştır'
     },
     en: {
         explore: 'Explore',
@@ -173,6 +174,7 @@ const TRANSLATIONS = {
         gamesPlayedTitle: 'Played Games',
         gamesBacklogTitle: 'Game Backlog',
         playedBtn: 'Played',
-        backlogBtn: 'Backlog'
+        backlogBtn: 'Backlog',
+        shuffleGames: 'Shuffle'
     }
 };

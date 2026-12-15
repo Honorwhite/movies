@@ -708,9 +708,14 @@
 
             <div class="section-header discover-grid-header">
                 <h3 class="section-title" id="gameGridTitle" data-i18n="gameSuggested">Önerilen Oyunlar</h3>
-                <button type="button" id="gameAdvFiltersToggle" class="adv-filters-toggle-btn" onclick="app.toggleGameAdvancedFilters()">
-                    <i class="fas fa-sliders"></i> <span>Gelişmiş Filtreler</span>
-                </button>
+                <div class="discover-grid-actions">
+                    <button type="button" id="gameShuffleFeedBtn" class="adv-filters-toggle-btn" onclick="app.shuffleDiscoverGames()" title="Farklı oyunlar öner">
+                        <i class="fas fa-shuffle"></i> <span data-i18n="shuffleGames">Karıştır</span>
+                    </button>
+                    <button type="button" id="gameAdvFiltersToggle" class="adv-filters-toggle-btn" onclick="app.toggleGameAdvancedFilters()">
+                        <i class="fas fa-sliders"></i> <span>Gelişmiş Filtreler</span>
+                    </button>
+                </div>
             </div>
 
             <div id="gameAdvFiltersPanel" class="adv-filters-panel" style="display: none;"></div>

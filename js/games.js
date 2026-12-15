@@ -500,19 +500,143 @@ class GamesMethods {
         return `fields ${GAME_FIELDS}; where ${clauses.join(' & ')}; sort ${sort}; limit ${limit}; offset ${offset};`;
     }
 
+    createGameDiscoverBuckets() {
+        const randOffset = (max) => Math.floor(Math.random() * max);
+        const spotlightGenres = [
+            'genres = (12)',  // RPG
+            'genres = (31)',  // Adventure
+            'genres = (5)',   // Shooter
+            'genres = (32)',  // Indie
+            'genres = (15)',  // Strategy
+            'genres = (8)',   // Platformer
+            'genres = (25)',  // Hack & Slash
+            'themes = (19)'   // Horror
+        ];
+        const randomGenreClause = spotlightGenres[Math.floor(Math.random() * spotlightGenres.length)];
+
+        const buckets = [
+            {
+                where: 'first_release_date >= 1609459200 & total_rating >= 74 & total_rating_count >= 25',
+                sort: 'total_rating_count desc',
+                offset: randOffset(70)
+            },
+            {
+                where: 'first_release_date >= 1672531200 & total_rating >= 76 & total_rating_count >= 15',
+                sort: 'total_rating desc',
+                offset: randOffset(50)
+            },
+            {
+                where: 'total_rating >= 82 & total_rating_count >= 50',
+                sort: 'total_rating desc',
+                offset: randOffset(140)
+            },
+            {
+                where: 'first_release_date >= 1420070400 & total_rating >= 75 & total_rating_count >= 70',
+                sort: 'total_rating_count desc',
+                offset: randOffset(160)
+            },
+            {
+                where: `${randomGenreClause} & total_rating >= 76 & total_rating_count >= 35`,
+                sort: 'total_rating desc',
+                offset: randOffset(45)
+            },
+            {
+                where: 'total_rating >= 74 & total_rating_count >= 100',
+                sort: 'total_rating_count desc',
+                offset: randOffset(220)
+            }
+        ];
+
+        // Shuffle bucket order so each visit opens with a different mix
+        for (let i = buckets.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [buckets[i], buckets[j]] = [buckets[j], buckets[i]];
+        }
+        return buckets;
+    }
+
+    _shuffleArray(arr) {
+        const out = [...arr];
+        for (let i = out.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [out[i], out[j]] = [out[j], out[i]];
+        }
+        return out;
+    }
+
+    async shuffleDiscoverGames() {
+        if (this.state.isGameLoading) return;
+        this.state.currentGameCatalog = null;
+        this.state.isGameSearching = false;
+        this.state.gamePage = 0;
+        this.state.gameDiscover = [];
+        this._gameFeedBuckets = null;
+        this._gameFeedBucketCursor = 0;
+        if (this.state.gameFilters && this.hasActiveGameFilters()) {
+            this.state.gameFilters = { open: false, platform: '', genre: '', decade: '', minRating: '', sortBy: 'total_rating_count desc' };
+        }
+        const input = document.getElementById('gameSearchInput');
+        if (input) input.value = '';
+        const clearBtn = document.getElementById('clearGameSearch');
+        if (clearBtn) clearBtn.style.display = 'none';
+        const tr = this.state.settings.language === 'tr';
+        const titleEl = document.getElementById('gameGridTitle');
+        if (titleEl) titleEl.textContent = tr ? 'Önerilen Oyunlar' : 'Recommended Games';
+        this.renderGameCatalogs();
+        this.renderGameAdvancedFiltersUI();
+        this.renderGameSpotlightBanner();
+        this.renderPersonalGameRecommendations(false);
+        await this.fetchDiscoverGames(false);
+        this.showToast(tr ? 'Yeni oyun önerileri getirildi' : 'Loaded fresh game recommendations', 'fa-shuffle');
+    }
+
     async fetchDiscoverGames(append = false) {
         if (this.state.isGameLoading) return;
         this.state.isGameLoading = true;
         const limit = 24;
         const offset = (this.state.gamePage || 0) * limit;
+        const isDefaultFeed = !this.hasActiveGameFilters() && !this.state.currentGameCatalog;
 
         try {
-            const raw = await this.igdbQuery('games', this.buildGameDiscoverQuery(offset, limit));
-            const normalized = raw
-                .filter(g => this.isCleanGameEntry(g))
-                .map(g => this.normalizeGame(g))
-                .filter(g => g && g.cover_id);
-            const fresh = normalized.filter(g => !this.state.gameDiscover.some(x => x.id === g.id));
+            let raw = [];
+            if (isDefaultFeed) {
+                if (!append || !this._gameFeedBuckets) {
+                    this._gameFeedBuckets = this.createGameDiscoverBuckets();
+                    this._gameFeedBucketCursor = 0;
+                }
+                const buckets = this._gameFeedBuckets;
+                // On initial load, blend 2 diverse buckets in parallel; on scroll, rotate buckets
+                const picksCount = append ? 1 : 2;
+                const selected = [];
+                for (let k = 0; k < picksCount; k++) {
+                    const b = buckets[this._gameFeedBucketCursor % buckets.length];
+                    this._gameFeedBucketCursor++;
+                    selected.push({ ...b });
+                    b.offset += append ? 24 : 18;
+                }
+                const perBucketLimit = append ? 24 : 16;
+                const batches = await Promise.all(
+                    selected.map(b =>
+                        this.igdbQuery(
+                            'games',
+                            `fields ${GAME_FIELDS}; where cover != null & ${GAME_CLEAN_WHERE} & ${b.where}; sort ${b.sort}; limit ${perBucketLimit}; offset ${b.offset};`
+                        ).catch(() => [])
+                    )
+                );
+                raw = this._shuffleArray(batches.flat());
+            } else {
+                raw = await this.igdbQuery('games', this.buildGameDiscoverQuery(offset, limit));
+            }
+
+            const seenIds = new Set(append ? (this.state.gameDiscover || []).map(x => x.id) : []);
+            const fresh = [];
+            for (const g of raw) {
+                if (!this.isCleanGameEntry(g)) continue;
+                const norm = this.normalizeGame(g);
+                if (!norm || !norm.cover_id || seenIds.has(norm.id)) continue;
+                seenIds.add(norm.id);
+                fresh.push(norm);
+            }
 
             if (append) {
                 this.state.gameDiscover = [...this.state.gameDiscover, ...fresh];

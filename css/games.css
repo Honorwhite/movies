@@ -79,6 +79,13 @@ body.games-mode .mobile-brand i {
 }
 
 /* 3. Uniform Game Cards (IGDB covers normalized to exact CineTrack poster ratio) */
+.discover-grid-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+}
+
 .game-card .poster-wrapper {
     aspect-ratio: 2 / 3;
     overflow: hidden;
