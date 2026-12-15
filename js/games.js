@@ -17,7 +17,14 @@ const GAME_CATALOGS = [
     { id: 'fighting', tr: 'Dövüş', en: 'Fighting', icon: 'fa-hand-fist', where: 'genres = (4) & total_rating_count >= 25', sort: 'total_rating desc' }
 ];
 
-const GAME_FIELDS = 'id,name,summary,total_rating,total_rating_count,rating,first_release_date,cover.image_id,artworks.image_id,screenshots.image_id,genres.id,genres.name,platforms.id,platforms.abbreviation,platforms.name,videos.video_id,similar_games';
+const GAME_FIELDS = 'id,name,summary,total_rating,total_rating_count,rating,first_release_date,game_type,version_parent,cover.image_id,artworks.image_id,screenshots.image_id,genres.id,genres.name,platforms.id,platforms.abbreviation,platforms.name,videos.video_id,similar_games';
+
+// Only standalone Main Games (0), Remakes (8), and Remasters (9) — excludes DLCs (1),
+// Expansions (2), Bundles (3), Standalone Expansions (4), Mods (5), Episodes (6),
+// Seasons (7), Expanded/GOTY Editions (10), Ports (11), Packs (13), Updates (14),
+// and any alternate edition pointing to a version_parent.
+const GAME_CLEAN_WHERE = 'game_type = (0,8,9) & version_parent = null';
+const GAME_EDITION_JUNK_RE = /\b(game of the year|goty|anniversary edition|deluxe edition|digital deluxe|ultimate edition|collector'?s edition|complete edition|gold edition|premium edition|bundle|double pack|triple pack|starter pack|season pass|expansion pass|add-on|soundtrack|artbook)\b/i;
 
 class GamesMethods {
     // =========================================================================
@@ -136,6 +143,16 @@ class GamesMethods {
     igdbYear(game) {
         if (!game?.first_release_date) return '';
         return String(new Date(game.first_release_date * 1000).getFullYear());
+    }
+
+    isCleanGameEntry(raw) {
+        if (!raw || !raw.name) return false;
+        if (raw.version_parent != null) return false;
+        if (raw.game_type != null && ![0, 8, 9].includes(Number(raw.game_type))) return false;
+        const name = String(raw.name);
+        const isRemakeOrRemaster = Number(raw.game_type) === 8 || Number(raw.game_type) === 9 || /\b(remake|remaster(ed)?)\b/i.test(name);
+        if (!isRemakeOrRemaster && GAME_EDITION_JUNK_RE.test(name)) return false;
+        return true;
     }
 
     normalizeGame(raw) {
@@ -451,7 +468,7 @@ class GamesMethods {
     }
 
     buildGameDiscoverQuery(offset, limit = 24) {
-        const clauses = ['cover != null', 'version_parent = null'];
+        const clauses = ['cover != null', GAME_CLEAN_WHERE];
         let sort = 'total_rating_count desc';
 
         if (this.hasActiveGameFilters()) {
@@ -491,7 +508,10 @@ class GamesMethods {
 
         try {
             const raw = await this.igdbQuery('games', this.buildGameDiscoverQuery(offset, limit));
-            const normalized = raw.map(g => this.normalizeGame(g)).filter(g => g && g.cover_id);
+            const normalized = raw
+                .filter(g => this.isCleanGameEntry(g))
+                .map(g => this.normalizeGame(g))
+                .filter(g => g && g.cover_id);
             const fresh = normalized.filter(g => !this.state.gameDiscover.some(x => x.id === g.id));
 
             if (append) {
@@ -532,9 +552,10 @@ class GamesMethods {
         try {
             const raw = await this.igdbQuery(
                 'games',
-                `search "${safeQ}"; fields ${GAME_FIELDS}; where cover != null; limit 30;`
+                `search "${safeQ}"; fields ${GAME_FIELDS}; where cover != null & ${GAME_CLEAN_WHERE}; limit 30;`
             );
             const normalized = raw
+                .filter(g => this.isCleanGameEntry(g))
                 .map(g => this.normalizeGame(g))
                 .filter(g => g && g.cover_id && !this.isGameInList('ignoredGames', g.id));
             this.state.gameSearch = normalized;
@@ -1103,8 +1124,11 @@ class GamesMethods {
         }
 
         try {
-            const raw = await this.igdbQuery('games', `fields ${GAME_FIELDS}; where id = (${idsArr.join(',')}) & cover != null; sort total_rating desc; limit 16;`);
-            const items = raw.map(g => this.normalizeGame(g)).filter(g => g && g.cover_id);
+            const raw = await this.igdbQuery('games', `fields ${GAME_FIELDS}; where id = (${idsArr.join(',')}) & cover != null & ${GAME_CLEAN_WHERE}; sort total_rating desc; limit 16;`);
+            const items = raw
+                .filter(g => this.isCleanGameEntry(g))
+                .map(g => this.normalizeGame(g))
+                .filter(g => g && g.cover_id);
             const seedNames = seeds.slice(0, 2).map(s => s.name).filter(Boolean);
             this._gamePersonalRecsCache = { items, seedNames };
             this._paintGamePersonalRecs(section, container, subEl, this._gamePersonalRecsCache, tr);
@@ -1170,12 +1194,14 @@ class GamesMethods {
         if (bodyEl) bodyEl.innerHTML = '';
 
         try {
-            const detailFields = `${GAME_FIELDS},storyline,game_modes.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,similar_games.id,similar_games.name,similar_games.cover.image_id,similar_games.total_rating,similar_games.first_release_date`;
+            const detailFields = `${GAME_FIELDS},storyline,game_modes.name,involved_companies.developer,involved_companies.publisher,involved_companies.company.name,similar_games.id,similar_games.name,similar_games.game_type,similar_games.version_parent,similar_games.cover.image_id,similar_games.total_rating,similar_games.first_release_date`;
             const res = await this.igdbQuery('games', `fields ${detailFields}; where id = ${numId}; limit 1;`);
             const raw = res[0];
             if (!raw) throw new Error('Game not found');
             const game = this.normalizeGame(raw);
-            game._similarRich = Array.isArray(raw.similar_games) ? raw.similar_games.filter(s => s && s.cover?.image_id).slice(0, 14) : [];
+            game._similarRich = Array.isArray(raw.similar_games)
+                ? raw.similar_games.filter(s => this.isCleanGameEntry(s) && s.cover?.image_id).slice(0, 14)
+                : [];
             this.state.currentGameData = game;
 
             if (titleEl) titleEl.textContent = game.name;
