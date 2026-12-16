@@ -133,6 +133,8 @@ class SyncMethods {
         if (this.state.currentView === 'games') this.renderPersonalGameRecommendations?.(false);
         if (this.state.currentView === 'gamesPlayed') this.renderGameUserList?.('playedGames');
         if (this.state.currentView === 'gamesBacklog') this.renderGameUserList?.('backlogGames');
+        if (this.state.currentView === 'gamesStats') this.renderGamesStats?.();
+        if (this.state.currentView === 'gamesCollections') this.renderGamesCollections?.(false);
         this.refreshZeroRatings();
 
         // 3. Fetch from Cloud in background (Non-blocking)
@@ -147,6 +149,8 @@ class SyncMethods {
             if (this.state.currentView === 'games') this.renderPersonalGameRecommendations?.(false);
             if (this.state.currentView === 'gamesPlayed') this.renderGameUserList?.('playedGames');
             if (this.state.currentView === 'gamesBacklog') this.renderGameUserList?.('backlogGames');
+            if (this.state.currentView === 'gamesStats') this.renderGamesStats?.();
+            if (this.state.currentView === 'gamesCollections') this.renderGamesCollections?.(false);
             this.refreshZeroRatings();
             this.loadEpisodeRuntimes();
             this.checkNewEpisodes();

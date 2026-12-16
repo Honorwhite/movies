@@ -65,6 +65,8 @@ class SettingsMethods {
         }
         if (this.state.currentView === 'gamesPlayed') this.renderGameUserList?.('playedGames');
         if (this.state.currentView === 'gamesBacklog') this.renderGameUserList?.('backlogGames');
+        if (this.state.currentView === 'gamesStats') this.renderGamesStats?.();
+        if (this.state.currentView === 'gamesCollections') this.renderGamesCollections?.(false);
         if (this.state.currentView === 'gameDetail' && this.state.currentGameData) {
             this.renderGameDetailsBody?.(this.state.currentGameData);
             this.updateGameDetailActionsUI?.();

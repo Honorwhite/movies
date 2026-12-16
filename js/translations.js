@@ -86,7 +86,13 @@ const TRANSLATIONS = {
         gamesBacklogTitle: 'Oynanacaklar Listesi',
         playedBtn: 'Oynadım',
         backlogBtn: 'Oynanacak',
-        shuffleGames: 'Karıştır'
+        shuffleGames: 'Karıştır',
+        gamesStatsTitle: 'Oyun İstatistikleri',
+        gameColAll: 'Tümü',
+        gameColSeries: 'Efsane Seriler',
+        gameColStudios: 'Usta Stüdyolar',
+        gameColPlayed: 'Oynadığım Seriler',
+        gameColSearchPlaceholder: 'Oyun serisi veya stüdyo ara...'
     },
     en: {
         explore: 'Explore',
@@ -175,6 +181,12 @@ const TRANSLATIONS = {
         gamesBacklogTitle: 'Game Backlog',
         playedBtn: 'Played',
         backlogBtn: 'Backlog',
-        shuffleGames: 'Shuffle'
+        shuffleGames: 'Shuffle',
+        gamesStatsTitle: 'Game Statistics',
+        gameColAll: 'All',
+        gameColSeries: 'Iconic Series',
+        gameColStudios: 'Master Studios',
+        gameColPlayed: 'My Played Series',
+        gameColSearchPlaceholder: 'Search game series or studios...'
     }
 };

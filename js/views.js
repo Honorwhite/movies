@@ -41,7 +41,7 @@ class ViewsMethods {
 
         // Update previousView only if switching FROM a main view TO a different view
         // This ensures that when we are in 'watch' view, previousView stays as 'search' or 'watched'
-        const mainViews = ['search', 'watched', 'watchlist', 'stats', 'collections', 'profile', 'games', 'gamesPlayed', 'gamesBacklog'];
+        const mainViews = ['search', 'watched', 'watchlist', 'stats', 'collections', 'profile', 'games', 'gamesPlayed', 'gamesBacklog', 'gamesStats', 'gamesCollections'];
         if (viewId !== this.state.currentView && mainViews.includes(this.state.currentView)) {
             this.state.previousView = this.state.currentView;
         }
@@ -110,6 +110,12 @@ class ViewsMethods {
         }
         if (viewId === 'gamesBacklog') {
             this.renderGameUserList?.('backlogGames');
+        }
+        if (viewId === 'gamesStats') {
+            this.renderGamesStats?.();
+        }
+        if (viewId === 'gamesCollections') {
+            this.renderGamesCollections?.();
         }
 
         if (this.state.settings.tvMode && this.keyboardManager) {
@@ -199,6 +205,11 @@ class ViewsMethods {
                 const modal = document.getElementById('universeDetailModal');
                 if (modal && modal.style.display !== 'none') {
                     this.closeUniverseModal();
+                    return;
+                }
+                const gColModal = document.getElementById('gameCollectionModal');
+                if (gColModal && gColModal.style.display !== 'none') {
+                    this.closeGameCollectionModal?.();
                 }
             }
         });

@@ -17,7 +17,7 @@ const GAME_CATALOGS = [
     { id: 'fighting', tr: 'Dövüş', en: 'Fighting', icon: 'fa-hand-fist', where: 'genres = (4) & total_rating_count >= 25', sort: 'total_rating desc' }
 ];
 
-const GAME_FIELDS = 'id,name,summary,total_rating,total_rating_count,rating,first_release_date,game_type,version_parent,cover.image_id,artworks.image_id,screenshots.image_id,genres.id,genres.name,platforms.id,platforms.abbreviation,platforms.name,videos.video_id,similar_games';
+const GAME_FIELDS = 'id,name,summary,total_rating,total_rating_count,rating,first_release_date,game_type,version_parent,collections.id,collections.name,cover.image_id,artworks.image_id,screenshots.image_id,genres.id,genres.name,platforms.id,platforms.abbreviation,platforms.name,videos.video_id,similar_games';
 
 // Only standalone Main Games (0), Remakes (8), and Remasters (9) — excludes DLCs (1),
 // Expansions (2), Bundles (3), Standalone Expansions (4), Mods (5), Episodes (6),
@@ -186,6 +186,7 @@ class GamesMethods {
             videos: Array.isArray(raw.videos) ? raw.videos.map(v => v.video_id || v).filter(Boolean).slice(0, 3) : [],
             similar_games: Array.isArray(raw.similar_games) ? raw.similar_games : [],
             involved_companies: Array.isArray(raw.involved_companies) ? raw.involved_companies : [],
+            collections: Array.isArray(raw.collections) ? raw.collections.map(c => (typeof c === 'object' ? { id: c.id, name: c.name } : { id: c, name: '' })).filter(c => c.id) : undefined,
             game_modes: Array.isArray(raw.game_modes) ? raw.game_modes.map(m => m.name || m).filter(Boolean) : [],
             played_at: raw.played_at || null
         };
@@ -718,6 +719,8 @@ class GamesMethods {
         this.updateGameDetailPersonalPanel();
         if (this.state.currentView === 'gamesPlayed') this.renderGameUserList('playedGames');
         if (this.state.currentView === 'gamesBacklog') this.renderGameUserList('backlogGames');
+        if (this.state.currentView === 'gamesStats') this.renderGamesStats?.();
+        if (this.state.currentView === 'gamesCollections') this.renderGamesCollections?.(false);
     }
 
     setGamePlayDate(id, dateStr) {
@@ -756,6 +759,7 @@ class GamesMethods {
             genres: Array.isArray(g.genres) ? g.genres.map(x => ({ id: x.id, name: x.name })) : [],
             platforms: Array.isArray(g.platforms) ? g.platforms.slice(0, 6) : [],
             similar_games: Array.isArray(g.similar_games) ? g.similar_games.slice(0, 10) : [],
+            collections: Array.isArray(g.collections) ? g.collections.map(c => ({ id: c.id, name: c.name })) : undefined,
             played_at: g.played_at || null
         };
     }
@@ -848,6 +852,8 @@ class GamesMethods {
 
         if (this.state.currentView === 'gamesPlayed') this.renderGameUserList('playedGames');
         if (this.state.currentView === 'gamesBacklog') this.renderGameUserList('backlogGames');
+        if (this.state.currentView === 'gamesStats') this.renderGamesStats?.();
+        if (this.state.currentView === 'gamesCollections') this.renderGamesCollections?.(false);
         if (this.state.currentView === 'gameDetail' && Number(this.state.currentGameData?.id) === numId) {
             this.updateGameDetailActionsUI();
             this.updateGameDetailPersonalPanel();
@@ -1566,7 +1572,7 @@ class GamesMethods {
 
     goBackFromGame() {
         const prev = this.state.previousView;
-        const gameViews = ['games', 'gamesPlayed', 'gamesBacklog'];
+        const gameViews = ['games', 'gamesPlayed', 'gamesBacklog', 'gamesStats', 'gamesCollections'];
         this.switchView(gameViews.includes(prev) ? prev : 'games');
     }
 }

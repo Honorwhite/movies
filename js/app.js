@@ -96,7 +96,12 @@ class CineTrack {
             },
             gameSpotlightPicks: [],
             gameSpotlightIndex: 0,
-            currentGameData: null
+            currentGameData: null,
+            gameStatsMode: 'year',
+            gameStatsSelectedBucket: null,
+            gameColFilter: 'all',
+            gameColSearchQuery: '',
+            activeGameColModalFilter: 'all'
         };
 
         this.init();
@@ -172,6 +177,7 @@ class CineTrack {
     typeof ShareMethods !== 'undefined' && ShareMethods,
     typeof ExtrasMethods !== 'undefined' && ExtrasMethods,
     typeof GamesMethods !== 'undefined' && GamesMethods,
+    typeof GamesHubMethods !== 'undefined' && GamesHubMethods,
 ].filter(Boolean).forEach(mixin => {
     Object.getOwnPropertyNames(mixin.prototype).forEach(name => {
         if (name === 'constructor') return;

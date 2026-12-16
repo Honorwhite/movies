@@ -270,6 +270,286 @@ body.games-mode .mobile-brand i {
     color: #a7f3d0 !important;
 }
 
+/* 6. Games Stats: Release-Year Interactive Bar Chart & Top Rated Strip */
+.ins-mode-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+}
+
+.game-yr-bars-wrap {
+    width: 100%;
+    overflow-x: auto;
+    padding: 0.6rem 0.2rem 0.4rem;
+    -webkit-overflow-scrolling: touch;
+}
+
+.game-yr-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.65rem;
+    min-height: 210px;
+    padding-top: 0.5rem;
+}
+
+.game-yr-col {
+    flex: 1 0 46px;
+    max-width: 72px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.4rem;
+    background: transparent;
+    border: none;
+    color: var(--text-main);
+    cursor: pointer;
+    padding: 0.35rem 0.2rem;
+    border-radius: var(--radius-sm);
+    transition: var(--transition);
+}
+
+.game-yr-col:hover {
+    background: rgba(52, 211, 153, 0.08);
+    transform: translateY(-2px);
+}
+
+.game-yr-col.is-selected {
+    background: rgba(16, 185, 129, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.45);
+}
+
+.game-yr-count {
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: #a7f3d0;
+}
+
+.game-yr-track {
+    width: 100%;
+    max-width: 34px;
+    height: 140px;
+    border-radius: 10px 10px 6px 6px;
+    background: rgba(255, 255, 255, 0.045);
+    border: 1px solid rgba(255, 255, 255, 0.06);
+    display: flex;
+    align-items: flex-end;
+    overflow: hidden;
+    padding: 2px;
+}
+
+.game-yr-fill {
+    width: 100%;
+    border-radius: 8px 8px 4px 4px;
+    background: linear-gradient(180deg, #34d399 0%, #059669 65%, #06b6d4 100%);
+    box-shadow: 0 0 16px rgba(16, 185, 129, 0.35);
+    transition: height 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.game-yr-col.is-selected .game-yr-fill {
+    background: linear-gradient(180deg, #fbbf24 0%, #f59e0b 55%, #10b981 100%);
+    box-shadow: 0 0 20px rgba(251, 191, 36, 0.45);
+}
+
+.game-yr-lbl {
+    font-size: 0.76rem;
+    font-weight: 700;
+    color: var(--text-muted);
+    white-space: nowrap;
+}
+
+.game-yr-col.is-selected .game-yr-lbl {
+    color: #fff;
+}
+
+.game-yr-detail-panel {
+    margin-top: 1.25rem;
+    padding: 1.15rem 1.25rem;
+    border-radius: var(--radius-md);
+    background: rgba(6, 12, 20, 0.65);
+    border: 1px solid rgba(52, 211, 153, 0.32);
+    animation: insFadeUp 0.25s ease;
+}
+
+.game-yr-detail-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+    flex-wrap: wrap;
+}
+
+.game-yr-detail-head h4 {
+    font-size: 0.98rem;
+    font-weight: 800;
+    color: #ecfdf5;
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+}
+
+.game-yr-detail-head h4 i {
+    color: #34d399;
+}
+
+.game-yr-games-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 0.85rem;
+}
+
+.game-yr-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.55rem;
+    border-radius: var(--radius-sm);
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid var(--glass-border);
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.game-yr-item:hover {
+    background: rgba(52, 211, 153, 0.1);
+    border-color: rgba(52, 211, 153, 0.4);
+    transform: translateY(-2px);
+}
+
+.game-yr-item img {
+    width: 48px;
+    height: 66px;
+    object-fit: cover;
+    border-radius: 7px;
+    flex-shrink: 0;
+}
+
+.game-yr-item-info {
+    min-width: 0;
+    flex: 1;
+}
+
+.game-yr-item-title {
+    font-size: 0.86rem;
+    font-weight: 700;
+    color: var(--text-main);
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    line-height: 1.3;
+    margin-bottom: 0.3rem;
+}
+
+.game-yr-item-meta {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    font-weight: 600;
+}
+
+.game-yr-my-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: rgba(251, 191, 36, 0.16);
+    border: 1px solid rgba(251, 191, 36, 0.4);
+    color: #fde68a;
+    font-weight: 800;
+}
+
+.game-bar-emerald {
+    background: linear-gradient(90deg, #059669 0%, #34d399 100%) !important;
+}
+
+.game-bar-cyan {
+    background: linear-gradient(90deg, #0284c7 0%, #38bdf8 100%) !important;
+}
+
+.game-top-strip {
+    display: flex;
+    gap: 0.9rem;
+    overflow-x: auto;
+    padding-bottom: 0.45rem;
+    -webkit-overflow-scrolling: touch;
+}
+
+.game-top-card {
+    position: relative;
+    flex: 0 0 142px;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.game-top-card:hover {
+    transform: translateY(-4px);
+}
+
+.game-top-card img {
+    width: 142px;
+    aspect-ratio: 2 / 3;
+    object-fit: cover;
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--glass-border);
+    display: block;
+    margin-bottom: 0.45rem;
+}
+
+.game-top-rank {
+    position: absolute;
+    top: 6px;
+    left: 6px;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(6, 7, 13, 0.85);
+    border: 1px solid rgba(52, 211, 153, 0.5);
+    color: #34d399;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+
+.game-top-name {
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--text-main);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.game-top-score {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 0.74rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+}
+
+/* Game Collection Modal tweaks */
+#gameCollectionModal .universe-modal-card {
+    position: relative;
+}
+
+#gameCollectionModal .u-modal-close-btn {
+    position: absolute;
+    top: 1rem;
+    right: 1rem;
+    z-index: 20;
+}
+
+.u-watchlist-action-btn.is-active-played {
+    background: rgba(16, 185, 129, 0.26) !important;
+    border-color: rgba(52, 211, 153, 0.55) !important;
+    color: #d1fae5 !important;
+}
+
 /* Responsive tweaks */
 @media (max-width: 768px) {
     .app-mode-pills {
