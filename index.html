@@ -86,13 +86,16 @@
             <span id="mobileBrandTitle" class="brand-title-text">CineTrack</span>
         </div>
         <div class="mobile-top-actions">
-            <button class="mobile-top-btn" data-mode="movies" onclick="app.switchView('stats')" data-view="stats" aria-label="İstatistikler" title="İstatistikler">
+            <button class="mobile-top-btn" data-mode="movies" onclick="app.switchView('stats')" data-view="stats"
+                aria-label="İstatistikler" title="İstatistikler">
                 <i class="fas fa-chart-column"></i>
             </button>
-            <button class="mobile-top-btn" data-mode="games" onclick="app.switchView('gamesStats')" data-view="gamesStats" aria-label="Oyun İstatistikleri" title="Oyun İstatistikleri">
+            <button class="mobile-top-btn" data-mode="games" onclick="app.switchView('gamesStats')"
+                data-view="gamesStats" aria-label="Oyun İstatistikleri" title="Oyun İstatistikleri">
                 <i class="fas fa-chart-column"></i>
             </button>
-            <button class="mobile-top-btn" onclick="app.switchView('profile')" data-view="profile" aria-label="Profil" title="Profil">
+            <button class="mobile-top-btn" onclick="app.switchView('profile')" data-view="profile" aria-label="Profil"
+                title="Profil">
                 <i class="fas fa-user-circle"></i>
             </button>
         </div>
@@ -106,36 +109,42 @@
         </div>
         <div class="nav-links">
             <!-- Movies Mode Tabs -->
-            <button class="nav-btn active" data-mode="movies" onclick="app.switchView('search')" data-view="search" title="Keşfet">
+            <button class="nav-btn active" data-mode="movies" onclick="app.switchView('search')" data-view="search"
+                title="Keşfet">
                 <i class="fas fa-compass"></i> <span data-i18n="explore">Keşfet</span>
             </button>
-            <button class="nav-btn" data-mode="movies" onclick="app.switchView('watched')" data-view="watched" title="İzlediklerim">
+            <button class="nav-btn" data-mode="movies" onclick="app.switchView('watched')" data-view="watched"
+                title="İzlediklerim">
                 <i class="fas fa-check-circle"></i> <span data-i18n="watched">İzlediklerim</span>
             </button>
-            <button class="nav-btn" data-mode="movies" onclick="app.switchView('watchlist')" data-view="watchlist" title="İzlenecekler">
+            <button class="nav-btn" data-mode="movies" onclick="app.switchView('watchlist')" data-view="watchlist"
+                title="İzlenecekler">
                 <i class="fas fa-bookmark"></i> <span data-i18n="watchlist">İzlenecekler</span>
             </button>
-            <button class="nav-btn" data-mode="movies" onclick="app.switchView('stats')" data-view="stats" title="İstatistikler">
+            <button class="nav-btn" data-mode="movies" onclick="app.switchView('stats')" data-view="stats"
+                title="İstatistikler">
                 <i class="fas fa-chart-column"></i> <span data-i18n="statsTab">İstatistikler</span>
             </button>
-            <button class="nav-btn" data-mode="movies" onclick="app.switchView('collections')" data-view="collections" title="Koleksiyonlar">
+            <button class="nav-btn" data-mode="movies" onclick="app.switchView('collections')" data-view="collections"
+                title="Koleksiyonlar">
                 <i class="fas fa-layer-group"></i> <span data-i18n="collections">Koleksiyonlar</span>
             </button>
 
             <!-- Games Mode Tabs -->
-            <button class="nav-btn" data-mode="games" onclick="app.switchView('games')" data-view="games" title="Oyun Keşfet">
+            <button class="nav-btn" data-mode="games" onclick="app.switchView('games')" data-view="games"
+                title="Oyun Keşfet">
                 <i class="fas fa-compass"></i> <span data-i18n="explore">Keşfet</span>
             </button>
-            <button class="nav-btn" data-mode="games" onclick="app.switchView('gamesPlayed')" data-view="gamesPlayed" title="Oynadıklarım">
+            <button class="nav-btn" data-mode="games" onclick="app.switchView('gamesPlayed')" data-view="gamesPlayed"
+                title="Oynadıklarım">
                 <i class="fas fa-trophy"></i> <span data-i18n="gamesPlayed">Oynadıklarım</span>
             </button>
-            <button class="nav-btn" data-mode="games" onclick="app.switchView('gamesBacklog')" data-view="gamesBacklog" title="Oynanacaklar">
+            <button class="nav-btn" data-mode="games" onclick="app.switchView('gamesBacklog')" data-view="gamesBacklog"
+                title="Oynanacaklar">
                 <i class="fas fa-bookmark"></i> <span data-i18n="gamesBacklog">Oynanacaklar</span>
             </button>
-            <button class="nav-btn" data-mode="games" onclick="app.switchView('gamesStats')" data-view="gamesStats" title="Oyun İstatistikleri">
-                <i class="fas fa-chart-column"></i> <span data-i18n="statsTab">İstatistikler</span>
-            </button>
-            <button class="nav-btn" data-mode="games" onclick="app.switchView('gamesCollections')" data-view="gamesCollections" title="Oyun Koleksiyonları">
+            <button class="nav-btn" data-mode="games" onclick="app.switchView('gamesCollections')"
+                data-view="gamesCollections" title="Oyun Koleksiyonları">
                 <i class="fas fa-layer-group"></i> <span data-i18n="collections">Koleksiyonlar</span>
             </button>
 
@@ -182,10 +191,13 @@
             <div id="personalRecsSection" class="personal-recs-section" style="display: none;">
                 <div class="section-header">
                     <div>
-                        <h3 class="section-title"><i class="fas fa-sparkles" style="color:var(--primary-light);margin-right:6px;"></i><span data-i18n="personalRecs">Sana Özel Öneriler</span></h3>
+                        <h3 class="section-title"><i class="fas fa-sparkles"
+                                style="color:var(--primary-light);margin-right:6px;"></i><span
+                                data-i18n="personalRecs">Sana Özel Öneriler</span></h3>
                         <small id="personalRecsSub" class="recs-sub"></small>
                     </div>
-                    <button type="button" class="recs-refresh-btn" onclick="app.renderPersonalRecommendations(true)" title="Önerileri yenile">
+                    <button type="button" class="recs-refresh-btn" onclick="app.renderPersonalRecommendations(true)"
+                        title="Önerileri yenile">
                         <i class="fas fa-rotate"></i>
                     </button>
                 </div>
@@ -196,7 +208,8 @@
 
             <div class="section-header discover-grid-header">
                 <h3 class="section-title" id="gridTitle" data-i18n="suggested">Önerilenler</h3>
-                <button type="button" id="advFiltersToggle" class="adv-filters-toggle-btn" onclick="app.toggleAdvancedFilters()">
+                <button type="button" id="advFiltersToggle" class="adv-filters-toggle-btn"
+                    onclick="app.toggleAdvancedFilters()">
                     <i class="fas fa-sliders"></i> <span>Gelişmiş Filtreler</span>
                 </button>
             </div>
@@ -354,14 +367,17 @@
                             <i class="fas fa-gamepad" style="color: #10b981;"></i>
                             <div>
                                 <span data-i18n="appModeTitle">Platform Modu (Film & Oyun)</span>
-                                <small data-i18n="appModeDesc">Aynı hesapla Filmler ve Oyunlar arasında geçiş yap</small>
+                                <small data-i18n="appModeDesc">Aynı hesapla Filmler ve Oyunlar arasında geçiş
+                                    yap</small>
                             </div>
                         </div>
                         <div class="app-mode-pills">
-                            <button type="button" id="modeBtnMovies" class="app-mode-pill active" onclick="app.setAppMode('movies')">
+                            <button type="button" id="modeBtnMovies" class="app-mode-pill active"
+                                onclick="app.setAppMode('movies')">
                                 <i class="fas fa-film"></i> <span data-i18n="modeMovies">Filmler</span>
                             </button>
-                            <button type="button" id="modeBtnGames" class="app-mode-pill" onclick="app.setAppMode('games')">
+                            <button type="button" id="modeBtnGames" class="app-mode-pill"
+                                onclick="app.setAppMode('games')">
                                 <i class="fas fa-gamepad"></i> <span data-i18n="modeGames">Oyunlar</span>
                             </button>
                         </div>
@@ -447,7 +463,8 @@
                             </div>
                         </div>
                         <label class="switch" onclick="event.stopPropagation()">
-                            <input type="checkbox" id="episodeNotifToggle" onchange="app.toggleEpisodeNotifications(this.checked)">
+                            <input type="checkbox" id="episodeNotifToggle"
+                                onchange="app.toggleEpisodeNotifications(this.checked)">
                             <span class="slider"></span>
                         </label>
                     </div>
@@ -525,7 +542,8 @@
                         </div>
                         <i class="fas fa-chevron-right s-arrow"></i>
                     </div>
-                    <input type="file" id="importFile" accept=".csv,text/csv" hidden onchange="app.handleImportFile(this.files[0])">
+                    <input type="file" id="importFile" accept=".csv,text/csv" hidden
+                        onchange="app.handleImportFile(this.files[0])">
 
                     <div class="settings-item" onclick="app.openLegalModal()">
                         <div class="s-text">
@@ -575,7 +593,8 @@
                     </div>
                 </div>
                 <div class="watch-actions">
-                    <button id="watchTrailerBtn" class="action-btn-main trailer-btn" style="display: none;" onclick="app.openTrailerModal()">
+                    <button id="watchTrailerBtn" class="action-btn-main trailer-btn" style="display: none;"
+                        onclick="app.openTrailerModal()">
                         <i class="fas fa-film"></i> <span data-i18n="trailer">Fragman</span>
                     </button>
                     <button id="watchFullscreenBtn" class="action-btn-main" onclick="app.togglePlayerFullscreen()">
@@ -596,8 +615,8 @@
                     <iframe id="moviePlayer" src="" allowfullscreen webkitallowfullscreen mozallowfullscreen
                         allow="fullscreen; autoplay; encrypted-media; gyroscope; picture-in-picture; accelerometer; clipboard-write; display-capture"
                         referrerpolicy="no-referrer"></iframe>
-                    <button id="exitPseudoFullscreenBtn" class="pseudo-fs-exit-btn" onclick="app.togglePlayerFullscreen()"
-                        aria-label="Tam ekrandan çık" title="Tam ekrandan çık">
+                    <button id="exitPseudoFullscreenBtn" class="pseudo-fs-exit-btn"
+                        onclick="app.togglePlayerFullscreen()" aria-label="Tam ekrandan çık" title="Tam ekrandan çık">
                         <i class="fas fa-compress"></i>
                     </button>
                     <div id="nextEpisodePrompt" class="next-ep-prompt" style="display: none;"></div>
@@ -641,8 +660,7 @@
                                         <option value="">Aranıyor...</option>
                                     </select>
                                     <button type="button" id="trSubDownloadBtn" class="tr-sub-dl-btn"
-                                        onclick="app.downloadTurkishSubtitle()"
-                                        title="Temiz UTF-8 .srt altyazı indir">
+                                        onclick="app.downloadTurkishSubtitle()" title="Temiz UTF-8 .srt altyazı indir">
                                         <i class="fas fa-download"></i>
                                     </button>
                                 </div>
@@ -654,8 +672,8 @@
                             <div class="selector-header">
                                 <h3><i class="fas fa-list"></i> Bölümler</h3>
                                 <div class="season-header-controls">
-                                    <button type="button" id="toggleSeasonWatchedBtn" class="season-mark-btn" style="display: none;"
-                                        onclick="app.toggleSeasonWatched()">
+                                    <button type="button" id="toggleSeasonWatchedBtn" class="season-mark-btn"
+                                        style="display: none;" onclick="app.toggleSeasonWatched()">
                                         <i class="fas fa-check-double"></i> <span>Sezonu İşaretle</span>
                                     </button>
                                     <select id="seasonSelect" class="season-dropdown"
@@ -703,10 +721,13 @@
             <div id="gamePersonalRecsSection" class="personal-recs-section" style="display: none;">
                 <div class="section-header">
                     <div>
-                        <h3 class="section-title"><i class="fas fa-sparkles" style="color:#34d399;margin-right:6px;"></i><span data-i18n="gamePersonalRecs">Sana Özel Oyun Önerileri</span></h3>
+                        <h3 class="section-title"><i class="fas fa-sparkles"
+                                style="color:#34d399;margin-right:6px;"></i><span data-i18n="gamePersonalRecs">Sana Özel
+                                Oyun Önerileri</span></h3>
                         <small id="gamePersonalRecsSub" class="recs-sub"></small>
                     </div>
-                    <button type="button" class="recs-refresh-btn" onclick="app.renderPersonalGameRecommendations(true)" title="Önerileri yenile">
+                    <button type="button" class="recs-refresh-btn" onclick="app.renderPersonalGameRecommendations(true)"
+                        title="Önerileri yenile">
                         <i class="fas fa-rotate"></i>
                     </button>
                 </div>
@@ -718,10 +739,12 @@
             <div class="section-header discover-grid-header">
                 <h3 class="section-title" id="gameGridTitle" data-i18n="gameSuggested">Önerilen Oyunlar</h3>
                 <div class="discover-grid-actions">
-                    <button type="button" id="gameShuffleFeedBtn" class="adv-filters-toggle-btn" onclick="app.shuffleDiscoverGames()" title="Farklı oyunlar öner">
+                    <button type="button" id="gameShuffleFeedBtn" class="adv-filters-toggle-btn"
+                        onclick="app.shuffleDiscoverGames()" title="Farklı oyunlar öner">
                         <i class="fas fa-shuffle"></i> <span data-i18n="shuffleGames">Karıştır</span>
                     </button>
-                    <button type="button" id="gameAdvFiltersToggle" class="adv-filters-toggle-btn" onclick="app.toggleGameAdvancedFilters()">
+                    <button type="button" id="gameAdvFiltersToggle" class="adv-filters-toggle-btn"
+                        onclick="app.toggleGameAdvancedFilters()">
                         <i class="fas fa-sliders"></i> <span>Gelişmiş Filtreler</span>
                     </button>
                 </div>
@@ -749,20 +772,23 @@
                         <button class="sort-btn" onclick="app.sortGameList('playedGames', 'name')" title="A-Z Sırala">
                             <i class="fas fa-sort-alpha-down"></i> <span data-i18n="sortName">Ad</span>
                         </button>
-                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'rating')" title="IGDB Puanına Göre">
+                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'rating')"
+                            title="IGDB Puanına Göre">
                             <i class="fas fa-star"></i> <span data-i18n="sortScore">Puan</span>
                         </button>
-                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'user_rating')" title="Kendi Puanına Göre">
+                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'user_rating')"
+                            title="Kendi Puanına Göre">
                             <i class="fas fa-award"></i> <span data-i18n="sortMyScore">Benim Puanım</span>
                         </button>
-                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'release_date')" title="Tarihe Göre">
+                        <button class="sort-btn" onclick="app.sortGameList('playedGames', 'release_date')"
+                            title="Tarihe Göre">
                             <i class="fas fa-calendar-alt"></i> <span data-i18n="sortDate">Tarih</span>
                         </button>
                     </div>
                     <div class="search-wrapper list-search">
                         <i class="fas fa-search search-icon"></i>
-                        <input type="text" id="playedGamesSearch" class="search-input" placeholder="Oyun listende ara..."
-                            oninput="app.filterGameList('playedGames', this.value)">
+                        <input type="text" id="playedGamesSearch" class="search-input"
+                            placeholder="Oyun listende ara..." oninput="app.filterGameList('playedGames', this.value)">
                     </div>
                 </div>
             </div>
@@ -780,17 +806,19 @@
                         <button class="sort-btn" onclick="app.sortGameList('backlogGames', 'name')" title="A-Z Sırala">
                             <i class="fas fa-sort-alpha-down"></i> <span data-i18n="sortName">Ad</span>
                         </button>
-                        <button class="sort-btn" onclick="app.sortGameList('backlogGames', 'rating')" title="IGDB Puanına Göre">
+                        <button class="sort-btn" onclick="app.sortGameList('backlogGames', 'rating')"
+                            title="IGDB Puanına Göre">
                             <i class="fas fa-star"></i> <span data-i18n="sortScore">Puan</span>
                         </button>
-                        <button class="sort-btn" onclick="app.sortGameList('backlogGames', 'release_date')" title="Tarihe Göre">
+                        <button class="sort-btn" onclick="app.sortGameList('backlogGames', 'release_date')"
+                            title="Tarihe Göre">
                             <i class="fas fa-calendar-alt"></i> <span data-i18n="sortDate">Tarih</span>
                         </button>
                     </div>
                     <div class="search-wrapper list-search">
                         <i class="fas fa-search search-icon"></i>
-                        <input type="text" id="backlogGamesSearch" class="search-input" placeholder="Oyun listende ara..."
-                            oninput="app.filterGameList('backlogGames', this.value)">
+                        <input type="text" id="backlogGamesSearch" class="search-input"
+                            placeholder="Oyun listende ara..." oninput="app.filterGameList('backlogGames', this.value)">
                     </div>
                 </div>
             </div>
@@ -816,16 +844,21 @@
 
             <div class="universes-control-bar">
                 <div class="universe-pills-nav" id="gameColPillsNav">
-                    <button class="u-pill active" data-gcol-filter="all" onclick="app.setGameCollectionFilter('all', this)">
+                    <button class="u-pill active" data-gcol-filter="all"
+                        onclick="app.setGameCollectionFilter('all', this)">
                         <i class="fas fa-layer-group"></i> <span data-i18n="gameColAll">Tümü</span>
                     </button>
-                    <button class="u-pill" data-gcol-filter="series" onclick="app.setGameCollectionFilter('series', this)">
+                    <button class="u-pill" data-gcol-filter="series"
+                        onclick="app.setGameCollectionFilter('series', this)">
                         <i class="fas fa-gamepad"></i> <span data-i18n="gameColSeries">Efsane Seriler</span>
                     </button>
-                    <button class="u-pill" data-gcol-filter="studio" onclick="app.setGameCollectionFilter('studio', this)">
-                        <i class="fas fa-wand-magic-sparkles"></i> <span data-i18n="gameColStudios">Usta Stüdyolar</span>
+                    <button class="u-pill" data-gcol-filter="studio"
+                        onclick="app.setGameCollectionFilter('studio', this)">
+                        <i class="fas fa-wand-magic-sparkles"></i> <span data-i18n="gameColStudios">Usta
+                            Stüdyolar</span>
                     </button>
-                    <button class="u-pill" data-gcol-filter="played_series" onclick="app.setGameCollectionFilter('played_series', this)">
+                    <button class="u-pill" data-gcol-filter="played_series"
+                        onclick="app.setGameCollectionFilter('played_series', this)">
                         <i class="fas fa-trophy"></i> <span data-i18n="gameColPlayed">Oynadığım Seriler</span>
                     </button>
                 </div>
@@ -854,13 +887,16 @@
                     </div>
                 </div>
                 <div class="watch-actions">
-                    <button id="gameDetailTrailerBtn" class="action-btn-main trailer-btn" style="display: none;" onclick="app.openGameTrailerModal()">
+                    <button id="gameDetailTrailerBtn" class="action-btn-main trailer-btn" style="display: none;"
+                        onclick="app.openGameTrailerModal()">
                         <i class="fas fa-film"></i> <span data-i18n="trailer">Fragman</span>
                     </button>
-                    <button id="gameTogglePlayedBtn" class="action-btn-main" onclick="app.handleGameDetailAction('playedGames')">
+                    <button id="gameTogglePlayedBtn" class="action-btn-main"
+                        onclick="app.handleGameDetailAction('playedGames')">
                         <i class="fas fa-trophy"></i> <span data-i18n="playedBtn">Oynadım</span>
                     </button>
-                    <button id="gameToggleBacklogBtn" class="action-btn-main" onclick="app.handleGameDetailAction('backlogGames')">
+                    <button id="gameToggleBacklogBtn" class="action-btn-main"
+                        onclick="app.handleGameDetailAction('backlogGames')">
                         <i class="fas fa-bookmark"></i> <span data-i18n="backlogBtn">Oynanacak</span>
                     </button>
                 </div>
@@ -945,7 +981,8 @@
         <div class="ct-modal-card ct-trailer-card">
             <div class="ct-modal-header">
                 <h3 id="trailerModalTitle"><i class="fas fa-film"></i> Resmi Fragman</h3>
-                <button type="button" class="modal-close-icon" onclick="app.closeTrailerModal()"><i class="fas fa-times"></i></button>
+                <button type="button" class="modal-close-icon" onclick="app.closeTrailerModal()"><i
+                        class="fas fa-times"></i></button>
             </div>
             <div class="trailer-embed-wrap">
                 <iframe id="trailerIframe" src="" allowfullscreen
@@ -972,8 +1009,10 @@
             <div class="ct-modal-header">
                 <h3><i class="fas fa-wand-magic-sparkles"></i> CineTrack Wrapped</h3>
                 <div class="wrapped-header-tools">
-                    <select id="wrappedYearSelect" class="season-dropdown" onchange="app._wrappedYear = Number(this.value); app.renderWrappedCanvas(this.value)"></select>
-                    <button type="button" class="modal-close-icon" onclick="app.closeWrappedModal()"><i class="fas fa-times"></i></button>
+                    <select id="wrappedYearSelect" class="season-dropdown"
+                        onchange="app._wrappedYear = Number(this.value); app.renderWrappedCanvas(this.value)"></select>
+                    <button type="button" class="modal-close-icon" onclick="app.closeWrappedModal()"><i
+                            class="fas fa-times"></i></button>
                 </div>
             </div>
             <div class="wrapped-canvas-wrap">
@@ -996,7 +1035,8 @@
         <div class="ct-modal-card ct-date-card">
             <div class="ct-modal-header">
                 <h3><i class="fas fa-calendar-day"></i> İzleme Tarihini Düzenle</h3>
-                <button type="button" class="modal-close-icon" onclick="app.closeDateEditModal()"><i class="fas fa-times"></i></button>
+                <button type="button" class="modal-close-icon" onclick="app.closeDateEditModal()"><i
+                        class="fas fa-times"></i></button>
             </div>
             <div id="dateEditModalBody" class="date-edit-body"></div>
         </div>
